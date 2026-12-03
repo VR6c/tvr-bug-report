@@ -4,7 +4,8 @@
  * BITS — bug report form. Used inline ("New Report" view, mode="create")
  * and inside a dialog (edit mode from the ticket detail view).
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/attachments";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,7 +41,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB per file
+const MAX_FILE_BYTES = MAX_UPLOAD_BYTES;
 
 /* Split a stored "Screen (Portal)" value back into base name + portal. */
 function splitScreenPortal(stored: string): { base: string; portal: Portal } {
@@ -175,7 +176,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
     setUploading(true);
     for (const file of Array.from(files)) {
       if (file.size > MAX_FILE_BYTES) {
-        toast.error(`${file.name} exceeds the 5 MB limit and was not uploaded.`);
+        toast.error(`${file.name} exceeds the ${MAX_UPLOAD_LABEL} limit and was not uploaded.`);
         continue;
       }
       const id = toast.loading(`Uploading ${file.name}...`);
@@ -189,6 +190,23 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
     }
     setUploading(false);
   };
+
+  const handleFilesRef = useRef(handleFiles);
+  useEffect(() => {
+    handleFilesRef.current = handleFiles;
+  });
+
+  // Paste files / screenshots from the clipboard (⌘V / Ctrl+V) as attachments.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = e.clipboardData?.files;
+      if (!files || files.length === 0) return;
+      e.preventDefault();
+      void handleFilesRef.current(files);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
 
   const pending = createBug.isPending || patchBug.isPending || uploading;
 
@@ -477,13 +495,13 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
               <FieldLabel
                 htmlFor="bug-attachments"
                 label="Attachments"
-                tip="Screenshots or logs (max 5 MB per file)."
+                tip="Screenshots, videos or logs (max 25 MB per file). You can also paste with ⌘V / Ctrl+V."
               />
               <Input
                 id="bug-attachments"
                 type="file"
                 multiple
-                accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.json,.csv,.zip"
+                accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.json,.csv,.zip,.mp4,.mov,.webm"
                 disabled={uploading}
                 onChange={(e) => {
                   void handleFiles(e.target.files);
@@ -493,7 +511,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                 aria-describedby="bug-attachments-helper"
               />
               <p id="bug-attachments-helper" className="text-xs text-muted-foreground">
-                Screenshots, logs or documents. Uploaded files appear below.
+                Screenshots, videos, logs or documents (max 25 MB each). Press ⌘V / Ctrl+V to paste a copied file or screenshot. Uploaded files appear below.
               </p>
               {attachments.length > 0 && (
                 <ul className="flex flex-wrap gap-2 pt-1">

@@ -184,6 +184,18 @@ export function useUpdateFeature() {
   });
 }
 
+export function useDeleteFeature() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.deleteFeature(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["features"] });
+      queryClient.invalidateQueries({ queryKey: ["bug-feature-breakdown"] });
+    },
+    onError: toastError,
+  });
+}
+
 /* ---------------------------------- users --------------------------------- */
 
 export function useUsers(options?: { enabled?: boolean }) {
@@ -218,6 +230,17 @@ export function useUpdateUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       queryClient.invalidateQueries({ queryKey: ["bugs"] }); // names appear as reporter/assignee
+    },
+    onError: toastError,
+  });
+}
+
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.deleteUser(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
     },
     onError: toastError,
   });

@@ -6,6 +6,17 @@
 import { useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,6 +60,8 @@ import {
   useAuditLogs,
   useCreateFeature,
   useCreateUser,
+  useDeleteFeature,
+  useDeleteUser,
   useFeatures,
   useUpdateFeature,
   useUpdateUser,
@@ -64,6 +77,7 @@ import {
   ChevronRight,
   Download,
   Plus,
+  Trash2,
   Upload,
   UserPlus,
 } from "lucide-react";
@@ -77,6 +91,44 @@ function initials(name: string): string {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+}
+
+function DeleteButton({
+  label,
+  description,
+  disabled,
+  onConfirm,
+}: {
+  label: string;
+  description: string;
+  disabled?: boolean;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-destructive hover:text-destructive"
+          disabled={disabled}
+          aria-label={label}
+        >
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{label}?</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Delete</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }
 
 export function AdminPanel({ user }: { user: SessionUser }) {
@@ -110,6 +162,7 @@ function FeaturesTab() {
   const features = useFeatures();
   const createFeature = useCreateFeature();
   const updateFeature = useUpdateFeature();
+  const deleteFeature = useDeleteFeature();
   const [name, setName] = useState("");
 
   const add = (e: React.FormEvent) => {
@@ -161,19 +214,20 @@ function FeaturesTab() {
                 <TableHead>Feature</TableHead>
                 <TableHead>State</TableHead>
                 <TableHead className="text-right">Active</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {features.isLoading && (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-4 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={4} className="py-4 text-center text-sm text-muted-foreground">
                     Loading features...
                   </TableCell>
                 </TableRow>
               )}
               {!features.isLoading && data.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-6 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={4} className="py-6 text-center text-sm text-muted-foreground">
                     No features yet — add the first one above.
                   </TableCell>
                 </TableRow>
@@ -201,6 +255,18 @@ function FeaturesTab() {
                       }
                     />
                   </TableCell>
+                  <TableCell className="text-right">
+                    <DeleteButton
+                      label={`Delete feature ${feature.name}`}
+                      description="This permanently removes the feature. Features used by bug reports cannot be deleted; deactivate them instead."
+                      disabled={deleteFeature.isPending}
+                      onConfirm={() =>
+                        deleteFeature.mutate(feature.id, {
+                          onSuccess: () => toast.success(`Feature "${feature.name}" deleted`),
+                        })
+                      }
+                    />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -217,6 +283,7 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
   const users = useUsers();
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
+  const deleteUser = useDeleteUser();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -259,7 +326,7 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
           <div className="space-y-1.5">
             <CardTitle className="text-base">Users</CardTitle>
             <CardDescription>
-              Manage accounts and roles. You cannot change your own role or status.
+              Manage accounts and roles. You cannot change or delete your own account.
             </CardDescription>
           </div>
           <Button onClick={openDialog} className="h-9">
@@ -278,12 +345,13 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
                 <TableHead>Role</TableHead>
                 <TableHead className="text-right">Active</TableHead>
                 <TableHead>Created</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {users.isLoading && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-4 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={6} className="py-4 text-center text-sm text-muted-foreground">
                     Loading users...
                   </TableCell>
                 </TableRow>
@@ -347,6 +415,18 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {formatICTDate(u.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DeleteButton
+                        label={`Delete user ${u.fullName}`}
+                        description="This permanently removes the account. Users with bug history cannot be deleted; deactivate them instead."
+                        disabled={isSelf || deleteUser.isPending}
+                        onConfirm={() =>
+                          deleteUser.mutate(u.id, {
+                            onSuccess: () => toast.success(`User ${u.fullName} deleted`),
+                          })
+                        }
+                      />
                     </TableCell>
                   </TableRow>
                 );

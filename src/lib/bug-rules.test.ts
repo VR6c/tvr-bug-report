@@ -28,11 +28,12 @@ test("developers only edit likely cause and status", () => {
   assert.deepEqual([...fieldsAllowedForRole("DEVELOPER")].sort(), ["likelyCause", "workflowStatus"]);
 });
 
-test("QA cannot edit reporter-submitted content or likely cause", () => {
+test("QA can edit reporter-submitted content but not likely cause", () => {
   const f = fieldsAllowedForRole("PRODUCT_QA");
-  for (const field of ["issueSummary", "attachmentUrls", "likelyCause"]) {
-    assert.equal(f.has(field), false, field);
+  for (const field of ["issueSummary", "attachmentUrls"]) {
+    assert.equal(f.has(field), true, field);
   }
+  assert.equal(f.has("likelyCause"), false);
   assert.ok(f.has("assigneeId") && f.has("fixRequirement"));
 });
 

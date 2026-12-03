@@ -176,6 +176,7 @@ function ColumnTh({
       className={cn(
         GROUP_ROW2_BG[column.group],
         "text-white text-xs uppercase tracking-wide whitespace-nowrap px-3 py-2",
+        column.sortKey === "id" && "sticky left-0 z-10 bg-group-reporter",
       )}
     >
       {sortable && column.sortKey ? (
@@ -291,42 +292,42 @@ export function BugGrid({ user }: { user: SessionUser }) {
     active: boolean;
     onClick: () => void;
   }> = [
-    {
-      key: "open",
-      label: "Open",
-      value: stats.data?.open,
-      active: !filters.status && !filters.classification,
-      onClick: () => patchFilters({ status: undefined, classification: undefined }),
-    },
-    {
-      key: "pending",
-      label: "Pending Triage",
-      value: stats.data?.pendingTriage,
-      active: filters.classification === "PENDING",
-      onClick: () => patchFilters({ classification: "PENDING", status: undefined }),
-    },
-    {
-      key: "in-progress",
-      label: "In Progress",
-      value: stats.data?.inProgress,
-      active: filters.status === "IN_PROGRESS",
-      onClick: () => patchFilters({ status: "IN_PROGRESS", classification: undefined }),
-    },
-    {
-      key: "ready-qa",
-      label: "Ready for QA",
-      value: stats.data?.readyForQa,
-      active: filters.status === "READY_FOR_QA",
-      onClick: () => patchFilters({ status: "READY_FOR_QA", classification: undefined }),
-    },
-    {
-      key: "total",
-      label: "Total tickets",
-      value: stats.data?.total,
-      active: noFilters,
-      onClick: () => resetFilters(),
-    },
-  ];
+      {
+        key: "open",
+        label: "Open",
+        value: stats.data?.open,
+        active: !filters.status && !filters.classification,
+        onClick: () => patchFilters({ status: undefined, classification: undefined }),
+      },
+      {
+        key: "pending",
+        label: "Pending Triage",
+        value: stats.data?.pendingTriage,
+        active: filters.classification === "PENDING",
+        onClick: () => patchFilters({ classification: "PENDING", status: undefined }),
+      },
+      {
+        key: "in-progress",
+        label: "In Progress",
+        value: stats.data?.inProgress,
+        active: filters.status === "IN_PROGRESS",
+        onClick: () => patchFilters({ status: "IN_PROGRESS", classification: undefined }),
+      },
+      {
+        key: "ready-qa",
+        label: "Ready for QA",
+        value: stats.data?.readyForQa,
+        active: filters.status === "READY_FOR_QA",
+        onClick: () => patchFilters({ status: "READY_FOR_QA", classification: undefined }),
+      },
+      {
+        key: "total",
+        label: "Total tickets",
+        value: stats.data?.total,
+        active: noFilters,
+        onClick: () => resetFilters(),
+      },
+    ];
 
   const activeFeatures = (features.data?.data ?? []).filter((f) => f.isActive);
 
@@ -345,178 +346,180 @@ export function BugGrid({ user }: { user: SessionUser }) {
         ))}
       </div>
 
-      {/* Filter card */}
-      <Card className="gap-4 p-4 sm:p-6">
-        <CardHeader className="px-0">
-          <CardTitle className="text-base">Filters</CardTitle>
-          <CardDescription className="hidden sm:block">
-            Search, filter and sort the ticket grid.
-          </CardDescription>
-          <CardAction className="flex items-center gap-2">
+      {/* Filter toolbar */}
+      <Card className="gap-3 p-3 sm:p-4">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search issue, screen, client..."
+              aria-label="Search bug reports"
+              className="pl-8"
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 md:hidden"
+            aria-expanded={showFilters}
+            aria-controls="grid-filters"
+            onClick={() => setShowFilters((v) => !v)}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            <span className="sr-only sm:not-sr-only">Filters</span>
+            {activeFilterCount > 0 && (
+              <Badge variant="secondary" className="px-1.5 tabular-nums">
+                {activeFilterCount}
+              </Badge>
+            )}
+          </Button>
+          {canExport(user) && (
             <Button
               variant="outline"
               size="sm"
-              className="h-9 md:hidden"
-              aria-expanded={showFilters}
-              aria-controls="grid-filters"
-              onClick={() => setShowFilters((v) => !v)}
+              className="h-9"
+              onClick={handleExport}
+              disabled={exporting}
+              aria-label="Export current grid to Excel"
             >
-              <SlidersHorizontal className="size-4" aria-hidden />
-              Filters
-              {activeFilterCount > 0 && (
-                <Badge variant="secondary" className="px-1.5 tabular-nums">
-                  {activeFilterCount}
-                </Badge>
-              )}
+              <Download className="size-4" aria-hidden />
+              <span className="hidden sm:inline">{exporting ? "Exporting..." : "Export"}</span>
             </Button>
-            {canExport(user) && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9"
-                onClick={handleExport}
-                disabled={exporting}
-                aria-label="Export current grid to Excel"
-              >
-                <Download className="size-4" aria-hidden />
-                <span className="hidden sm:inline">{exporting ? "Exporting..." : "Export"}</span>
-              </Button>
-            )}
-          </CardAction>
-        </CardHeader>
-        <CardContent className="px-0">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="relative sm:col-span-2 lg:col-span-6">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search issue, screen, client..."
-                aria-label="Search bug reports"
-                className="pl-8"
-              />
-            </div>
-            <div
-              id="grid-filters"
-              className={cn(
-                "gap-2 sm:grid-cols-2 lg:col-span-12 lg:grid-cols-12",
-                showFilters ? "grid sm:col-span-2" : "hidden md:col-span-2 md:grid",
-              )}
+          )}
+        </div>
+
+        <div
+          id="grid-filters"
+          className={cn(
+            "gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-12",
+            showFilters ? "grid" : "hidden md:grid",
+          )}
+        >
+          <div className="lg:col-span-3">
+            <Select
+              value={filters.featureId != null ? String(filters.featureId) : "all"}
+              onValueChange={(v) =>
+                patchFilters({ featureId: v === "all" ? undefined : Number(v) })
+              }
             >
-            <div className="lg:col-span-3">
-              <Select
-                value={filters.featureId != null ? String(filters.featureId) : "all"}
-                onValueChange={(v) =>
-                  patchFilters({ featureId: v === "all" ? undefined : Number(v) })
-                }
-              >
-                <SelectTrigger className="w-full" aria-label="Filter by feature">
-                  <SelectValue placeholder="All features" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All features</SelectItem>
-                  {activeFeatures.map((f) => (
-                    <SelectItem key={f.id} value={String(f.id)}>
-                      {f.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="lg:col-span-3">
-              <Select
-                value={filters.classification ?? "all"}
-                onValueChange={(v) =>
-                  patchFilters({
-                    classification: v === "all" ? undefined : (v as TriageClassification),
-                  })
-                }
-              >
-                <SelectTrigger className="w-full" aria-label="Filter by triage classification">
-                  <SelectValue placeholder="All triage" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All triage</SelectItem>
-                  {TRIAGE_CLASSIFICATIONS.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {TRIAGE_LABELS[c]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="lg:col-span-3">
-              <Select
-                value={filters.status ?? "all"}
-                onValueChange={(v) =>
-                  patchFilters({
-                    status: v === "all" ? undefined : (v as WorkflowStatus),
-                  })
-                }
-              >
-                <SelectTrigger className="w-full" aria-label="Filter by workflow status">
-                  <SelectValue placeholder="All statuses" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All statuses</SelectItem>
-                  {(Object.keys(WORKFLOW_LABELS) as WorkflowStatus[]).map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {WORKFLOW_LABELS[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="lg:col-span-3">
+              <SelectTrigger className="w-full" aria-label="Filter by feature">
+                <SelectValue placeholder="All features" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All features</SelectItem>
+                {activeFeatures.map((f) => (
+                  <SelectItem key={f.id} value={String(f.id)}>
+                    {f.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="lg:col-span-3">
+            <Select
+              value={filters.classification ?? "all"}
+              onValueChange={(v) =>
+                patchFilters({
+                  classification: v === "all" ? undefined : (v as TriageClassification),
+                })
+              }
+            >
+              <SelectTrigger className="w-full" aria-label="Filter by triage classification">
+                <SelectValue placeholder="All triage" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All triage</SelectItem>
+                {TRIAGE_CLASSIFICATIONS.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {TRIAGE_LABELS[c]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="lg:col-span-3">
+            <Select
+              value={filters.status ?? "all"}
+              onValueChange={(v) =>
+                patchFilters({
+                  status: v === "all" ? undefined : (v as WorkflowStatus),
+                })
+              }
+            >
+              <SelectTrigger className="w-full" aria-label="Filter by workflow status">
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {(Object.keys(WORKFLOW_LABELS) as WorkflowStatus[]).map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {WORKFLOW_LABELS[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="lg:col-span-3">
+            <Input
+              value={clientInput}
+              onChange={(e) => setClientInput(e.target.value)}
+              placeholder="Client"
+              aria-label="Filter by client name"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-12">
+            <div className="flex items-center gap-2">
+              <label htmlFor="filter-date-from" className="text-xs font-medium text-muted-foreground">
+                From
+              </label>
               <Input
-                value={clientInput}
-                onChange={(e) => setClientInput(e.target.value)}
-                placeholder="Client"
-                aria-label="Filter by client name"
-              />
-            </div>
-            <div className="lg:col-span-4">
-              <Input
+                id="filter-date-from"
                 type="date"
                 value={filters.dateFrom}
                 onChange={(e) => patchFilters({ dateFrom: e.target.value })}
                 aria-label="From date (ICT)"
+                className="w-auto"
               />
             </div>
-            <div className="lg:col-span-4">
+            <div className="flex items-center gap-2">
+              <label htmlFor="filter-date-to" className="text-xs font-medium text-muted-foreground">
+                To
+              </label>
               <Input
+                id="filter-date-to"
                 type="date"
                 value={filters.dateTo}
                 onChange={(e) => patchFilters({ dateTo: e.target.value })}
                 aria-label="To date (ICT)"
+                className="w-auto"
               />
             </div>
-            <div className="lg:col-span-4">
-              <Button
-                variant="ghost"
-                className="w-full"
-                onClick={clearAll}
-                aria-label="Clear all filters"
-              >
-                <RotateCcw className="size-4" aria-hidden />
-                Clear
-              </Button>
-            </div>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto h-9"
+              onClick={clearAll}
+              disabled={noFilters}
+              aria-label="Clear all filters"
+            >
+              <RotateCcw className="size-4" aria-hidden />
+              Clear
+            </Button>
           </div>
-        </CardContent>
+        </div>
       </Card>
 
       {/* Grid card */}
       <Card className="gap-4 p-4 sm:p-6">
         <CardHeader className="px-0">
           <CardTitle className="text-base">Bug reports</CardTitle>
-          <CardDescription>
-            Open any ticket for the full report. Inline editors follow your role.
-          </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
           {bugs.isError && (
@@ -528,16 +531,16 @@ export function BugGrid({ user }: { user: SessionUser }) {
             </Alert>
           )}
 
-          {/* Below lg: card list */}
-          <ul className="space-y-2 lg:hidden" aria-label="Bug reports">
+          {/* Below xl: card list (1 col phones, 2 col tablets) */}
+          <ul className="grid gap-3 sm:grid-cols-2 xl:hidden" aria-label="Bug reports">
             {bugs.isLoading &&
               Array.from({ length: 4 }).map((_, i) => (
                 <li key={`m-skeleton-${i}`}>
-                  <Skeleton className="h-28 w-full" />
+                  <Skeleton className="h-40 w-full" />
                 </li>
               ))}
             {!bugs.isLoading && data && data.data.length === 0 && (
-              <li className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+              <li className="flex flex-col items-center gap-2 px-3 py-10 text-center sm:col-span-2">
                 <BugOff className="size-10 text-muted-foreground/50" aria-hidden />
                 <p className="text-sm font-medium">No bug reports match your filters</p>
                 <Button variant="ghost" size="sm" onClick={clearAll}>
@@ -563,8 +566,8 @@ export function BugGrid({ user }: { user: SessionUser }) {
               ))}
           </ul>
 
-          {/* lg and up: full 14-column grid */}
-          <div className="scrollbar-thin hidden overflow-x-auto lg:block">
+          {/* xl and up: full 14-column grid */}
+          <div className="scrollbar-thin hidden overflow-x-auto rounded-lg border xl:block">
             <Table className="min-w-[1500px]">
               <TableHeader>
                 {/* Row 1 — group headers */}
@@ -620,9 +623,6 @@ export function BugGrid({ user }: { user: SessionUser }) {
                       <div className="flex flex-col items-center gap-2 text-center">
                         <BugOff className="size-10 text-muted-foreground/50" aria-hidden />
                         <p className="text-sm font-medium">No bug reports match your filters</p>
-                        <p className="text-xs text-muted-foreground">
-                          Try widening the date range or clearing a filter.
-                        </p>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -638,8 +638,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
                 )}
 
                 {!bugs.isLoading &&
-                  data?.data.map((bug, index) => {
-                    const rowNumber = (page - 1) * pageSize + index + 1;
+                  data?.data.map((bug) => {
                     return (
                       <TableRow
                         key={bug.id}
@@ -652,10 +651,10 @@ export function BugGrid({ user }: { user: SessionUser }) {
                             setSelectedBugId(bug.id);
                           }
                         }}
-                        className="cursor-pointer"
+                        className="group/row cursor-pointer"
                       >
-                        <TableCell className="w-14 px-3 py-2 font-mono font-semibold">
-                          {rowNumber}
+                        <TableCell className="sticky left-0 z-[1] w-16 bg-card px-3 py-2 font-mono font-semibold group-hover/row:bg-muted">
+                          #{bug.id}
                         </TableCell>
                         <TableCell className="px-3 py-2">
                           <Badge variant="outline" className="max-w-[150px]" title={bug.feature.name}>
@@ -663,22 +662,22 @@ export function BugGrid({ user }: { user: SessionUser }) {
                           </Badge>
                         </TableCell>
                         <TableCell className="px-3 py-2">
-                          <span className="block max-w-[180px] truncate" title={bug.screenName}>
+                          <span className="line-clamp-2 block w-[160px] whitespace-normal break-words" title={bug.screenName}>
                             {bug.screenName}
                           </span>
                         </TableCell>
                         <TableCell className="px-3 py-2">
-                          <span className="block max-w-[280px] truncate" title={bug.issueSummary}>
+                          <span className="line-clamp-2 block w-[280px] max-w-[280px] whitespace-normal break-words" title={bug.issueSummary}>
                             {bug.issueSummary}
                           </span>
                         </TableCell>
                         <TableCell className="px-3 py-2">
-                          <span className="block max-w-[200px] truncate" title={bug.expectedBehavior}>
+                          <span className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words" title={bug.expectedBehavior}>
                             {bug.expectedBehavior}
                           </span>
                         </TableCell>
                         <TableCell className="px-3 py-2">
-                          <span className="block max-w-[200px] truncate" title={bug.actualResult}>
+                          <span className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words" title={bug.actualResult}>
                             {bug.actualResult}
                           </span>
                         </TableCell>
@@ -699,7 +698,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
                         </TableCell>
                         <TableCell className="px-3 py-2">
                           <span
-                            className="block max-w-[200px] truncate"
+                            className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words"
                             title={bug.likelyCause ?? undefined}
                           >
                             {bug.likelyCause ?? DASH}
@@ -707,7 +706,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
                         </TableCell>
                         <TableCell className="px-3 py-2">
                           <span
-                            className="block max-w-[200px] truncate"
+                            className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words"
                             title={bug.fixRequirement ?? undefined}
                           >
                             {bug.fixRequirement ?? DASH}
@@ -717,6 +716,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
                           {canManageStatus(user) ? (
                             <InlineStatusSelect
                               bug={bug}
+                              anyStatus={user.role === "ADMIN"}
                               onChange={(v) =>
                                 patchBug.mutate({ id: bug.id, data: { workflowStatus: v } })
                               }

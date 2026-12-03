@@ -1,5 +1,5 @@
 /**
- * POST /api/upload — accept a multipart file (max 5 MB), store it in the
+ * POST /api/upload — accept a multipart file (max 25 MB), store it in the
  * Neon Object Storage `uploads` bucket with a random UUID name, and return
  * its serving URL. Only allowlisted extensions are accepted and the stored
  * content type comes from the extension, never from the client.
@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import {
   MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_LABEL,
   UPLOAD_CONTENT_TYPES,
   extensionOf,
   isAllowedUploadExtension,
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     // Reject oversized bodies before buffering them (multipart adds small overhead).
     const declared = Number(request.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES + 64 * 1024) {
-      return NextResponse.json({ error: "File exceeds the 5 MB limit" }, { status: 413 });
+      return NextResponse.json({ error: `File exceeds the ${MAX_UPLOAD_LABEL} limit` }, { status: 413 });
     }
 
     let form: FormData;
@@ -40,13 +41,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      return NextResponse.json({ error: "File exceeds the 5 MB limit" }, { status: 413 });
+      return NextResponse.json({ error: `File exceeds the ${MAX_UPLOAD_LABEL} limit` }, { status: 413 });
     }
 
     const extension = extensionOf(file.name);
     if (!isAllowedUploadExtension(extension)) {
       return NextResponse.json(
-        { error: "Unsupported file type. Allowed: images, PDF, TXT, LOG, JSON, CSV, ZIP" },
+        { error: "Unsupported file type. Allowed: images, videos (MP4, MOV, WEBM), PDF, TXT, LOG, JSON, CSV, ZIP" },
         { status: 415 },
       );
     }

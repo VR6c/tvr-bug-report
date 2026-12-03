@@ -51,6 +51,7 @@ import { useBug, useDeleteBug, useMe, usePatchBug, useUsers } from "@/lib/querie
 import { formatICTSeconds } from "@/lib/ict";
 import {
   ALLOWED_STATUS_TRANSITIONS,
+  WORKFLOW_STATUSES,
   ROLE_LABELS,
   TRIAGE_CLASSIFICATIONS,
   TRIAGE_LABELS,
@@ -182,20 +183,26 @@ export function BugDetailDialog() {
 
   const [editOpen, setEditOpen] = useState(false);
 
-  const canTriageNow = !!user && canTriage(user) && !isClosed;
-  const canCauseNow = !!user && canEditCause(user) && !isClosed;
-  const canStatusNow = !!user && canManageStatus(user) && !isClosed;
-  const canAssignNow = !!user && canAssign(user) && !isClosed;
+  // ADMIN keeps full access on closed tickets.
+  const isAdmin = user?.role === "ADMIN";
+  const locked = isClosed && !isAdmin;
+
+  const canTriageNow = !!user && canTriage(user) && !locked;
+  const canCauseNow = !!user && canEditCause(user) && !locked;
+  const canStatusNow = !!user && canManageStatus(user) && !locked;
+  const canAssignNow = !!user && canAssign(user) && !locked;
   const users = useUsers({ enabled: open && !!canAssignNow });
 
-  const statusOptions: WorkflowStatus[] = bug
-    ? Array.from(
-        new Set<WorkflowStatus>([
-          bug.workflowStatus,
-          ...ALLOWED_STATUS_TRANSITIONS[bug.workflowStatus],
-        ]),
-      )
-    : [];
+  const statusOptions: WorkflowStatus[] = !bug
+    ? []
+    : isAdmin
+      ? WORKFLOW_STATUSES
+      : Array.from(
+          new Set<WorkflowStatus>([
+            bug.workflowStatus,
+            ...ALLOWED_STATUS_TRANSITIONS[bug.workflowStatus],
+          ]),
+        );
 
   const handleDelete = () => {
     if (!bug) return;
@@ -285,7 +292,7 @@ export function BugDetailDialog() {
                 </Alert>
               )}
 
-            {isClosed && (
+            {locked && (
               <Alert className="text-muted-foreground">
                 <CheckCircle2 className="size-4" aria-hidden />
                 <AlertTitle>This ticket is closed</AlertTitle>

@@ -7,9 +7,9 @@ function hasRole(user: SessionUser | null | undefined, roles: Role[]): boolean {
   return !!user && roles.includes(user.role);
 }
 
-/** REPORTER / ADMIN can log new bug reports (FR-01). */
+/** REPORTER / PRODUCT_QA / ADMIN can log new bug reports (FR-01). */
 export const canCreate = (user: SessionUser | null | undefined) =>
-  hasRole(user, ["REPORTER", "ADMIN"]);
+  hasRole(user, ["REPORTER", "PRODUCT_QA", "ADMIN"]);
 
 /** PRODUCT_QA / ADMIN decide Bug / By design / Need info (FR-02). */
 export const canTriage = (user: SessionUser | null | undefined) =>
@@ -27,13 +27,14 @@ export const canManageStatus = (user: SessionUser | null | undefined) =>
 export const canAssign = (user: SessionUser | null | undefined) =>
   hasRole(user, ["PRODUCT_QA", "ADMIN"]);
 
-/** ADMIN always; REPORTER only on own, non-closed reports (FR-01.6). */
+/** ADMIN always; PRODUCT_QA on any non-closed report; REPORTER only on own, non-closed reports (FR-01.6). */
 export function canEditReporterFields(
   user: SessionUser | null | undefined,
   bug: BugReportDTO,
 ): boolean {
   if (!user) return false;
   if (user.role === "ADMIN") return true;
+  if (user.role === "PRODUCT_QA") return bug.workflowStatus !== "CLOSED";
   return (
     user.role === "REPORTER" &&
     bug.reporter.id === user.id &&

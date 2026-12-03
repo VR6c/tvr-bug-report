@@ -153,38 +153,38 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
           </form>
 
           {SHOW_DEMO && (
-          <section aria-labelledby="demo-heading" className="space-y-3 border-t pt-5">
-            <div>
-              <h2 id="demo-heading" className="text-sm font-medium">
-                Demo accounts
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Password for all: <span className="font-mono">bits1234</span>. Tap one to fill
-                the form.
-              </p>
-            </div>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {DEMO_ACCOUNTS.map((account) => (
-                <li key={account.email}>
-                  <button
-                    type="button"
-                    disabled={login.isPending}
-                    onClick={() => {
-                      setEmail(account.email);
-                      setPassword("bits1234");
-                      setError(null);
-                    }}
-                    className="flex min-h-12 w-full flex-col items-start rounded-md border bg-card px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                  >
-                    <span className="text-xs font-medium">{account.role}</span>
-                    <span className="w-full truncate text-xs text-muted-foreground">
-                      {account.email}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+            <section aria-labelledby="demo-heading" className="space-y-3 border-t pt-5">
+              <div>
+                <h2 id="demo-heading" className="text-sm font-medium">
+                  Demo accounts
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Password for all: <span className="font-mono">bits1234</span>. Tap one to fill
+                  the form.
+                </p>
+              </div>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <li key={account.email}>
+                    <button
+                      type="button"
+                      disabled={login.isPending}
+                      onClick={() => {
+                        setEmail(account.email);
+                        setPassword("bits1234");
+                        setError(null);
+                      }}
+                      className="flex min-h-12 w-full flex-col items-start rounded-md border bg-card px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      <span className="text-xs font-medium">{account.role}</span>
+                      <span className="w-full truncate text-xs text-muted-foreground">
+                        {account.email}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       </main>

@@ -5,7 +5,8 @@
  */
 import { z } from "zod";
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_UPLOAD_LABEL = "25 MB";
 
 export const UPLOAD_CONTENT_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -19,6 +20,9 @@ export const UPLOAD_CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json",
   ".zip": "application/zip",
   ".csv": "text/csv",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
 };
 
 /** Image types that are safe to render inline; everything else downloads. */

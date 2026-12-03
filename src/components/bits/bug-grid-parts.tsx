@@ -19,6 +19,7 @@ import {
   TRIAGE_CLASSIFICATIONS,
   TRIAGE_LABELS,
   WORKFLOW_LABELS,
+  WORKFLOW_STATUSES,
   type BugReportDTO,
   type SessionUser,
   type TriageClassification,
@@ -26,7 +27,7 @@ import {
 } from "@/lib/types";
 import { formatICT } from "@/lib/ict";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Text input state that commits to the store after `delay` ms of quiet.
@@ -86,9 +87,11 @@ export function StatCard({
 export function InlineTriageSelect({
   bug,
   onChange,
+  className,
 }: {
   bug: BugReportDTO;
   onChange: (value: TriageClassification) => void;
+  className?: string;
 }) {
   return (
     // stopPropagation keeps row click / Enter from opening the detail dialog
@@ -99,7 +102,7 @@ export function InlineTriageSelect({
       >
         <SelectTrigger
           size="sm"
-          className="h-8 w-full text-xs sm:w-[130px] lg:h-7"
+          className={cn("h-8 w-full text-xs sm:w-[130px] lg:h-7", className)}
           aria-label={`Triage classification for ticket #${bug.id}`}
         >
           <SelectValue />
@@ -119,11 +122,18 @@ export function InlineTriageSelect({
 export function InlineStatusSelect({
   bug,
   onChange,
+  className,
+  anyStatus = false,
 }: {
   bug: BugReportDTO;
   onChange: (value: WorkflowStatus) => void;
+  className?: string;
+  /** ADMIN: offer every status, not just the legal transitions. */
+  anyStatus?: boolean;
 }) {
-  const allowed = [bug.workflowStatus, ...ALLOWED_STATUS_TRANSITIONS[bug.workflowStatus]];
+  const allowed = anyStatus
+    ? WORKFLOW_STATUSES
+    : [bug.workflowStatus, ...ALLOWED_STATUS_TRANSITIONS[bug.workflowStatus]];
   return (
     <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <Select
@@ -132,7 +142,7 @@ export function InlineStatusSelect({
       >
         <SelectTrigger
           size="sm"
-          className="h-8 w-full text-xs sm:w-[140px] lg:h-7"
+          className={cn("h-8 w-full text-xs sm:w-[140px] lg:h-7", className)}
           aria-label={`Workflow status for ticket #${bug.id}`}
         >
           <SelectValue />
@@ -145,6 +155,17 @@ export function InlineStatusSelect({
           ))}
         </SelectContent>
       </Select>
+    </div>
+  );
+}
+
+function CardField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      {children}
     </div>
   );
 }
@@ -165,48 +186,55 @@ export function BugCard({
   const triageEditable = canTriage(user);
   const statusEditable = canManageStatus(user);
   return (
-    <li className="overflow-hidden rounded-lg border bg-card">
+    <li className="flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-sm">
       <button
         type="button"
         onClick={onOpen}
         aria-label={`Open ticket #${bug.id}: ${bug.issueSummary}`}
-        className="block w-full space-y-2 p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex flex-1 flex-col gap-2 p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-4"
       >
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-2">
           <span className="font-mono text-sm font-semibold">#{bug.id}</span>
-          <Badge variant="outline" className="max-w-[180px]" title={bug.feature.name}>
+          <Badge variant="outline" className="min-w-0 max-w-[180px]" title={bug.feature.name}>
             <span className="min-w-0 truncate">{bug.feature.name}</span>
           </Badge>
-          {!triageEditable && <TriageBadge value={bug.triageClassification} />}
-          {!statusEditable && <StatusBadge value={bug.workflowStatus} />}
+          <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+            {formatICT(bug.occurredAt)}
+          </span>
         </span>
-        <span className="line-clamp-2 block text-sm font-medium">{bug.issueSummary}</span>
+        <span className="line-clamp-2 block text-sm font-medium leading-snug">
+          {bug.issueSummary}
+        </span>
         <span className="block truncate text-xs text-muted-foreground">
           {bug.screenName}
           {bug.clientName ? ` · ${bug.clientName}` : ""}
         </span>
-        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="font-mono">{formatICT(bug.occurredAt)}</span>
-          <span className="truncate">
-            {bug.reporter.fullName}
-            {bug.assignee ? ` → ${bug.assignee.fullName}` : ""}
-          </span>
+        <span className="mt-auto block truncate text-xs text-muted-foreground">
+          {bug.reporter.fullName}
+          {bug.assignee ? ` → ${bug.assignee.fullName}` : ""}
         </span>
       </button>
-      {(triageEditable || statusEditable) && (
-        <div className="grid grid-cols-2 gap-2 border-t bg-muted/30 p-2">
+      <div className="grid grid-cols-2 gap-3 border-t bg-muted/30 px-3 py-2.5 sm:px-4">
+        <CardField label="Triage">
           {triageEditable ? (
-            <InlineTriageSelect bug={bug} onChange={onTriage} />
+            <InlineTriageSelect bug={bug} onChange={onTriage} className="sm:w-full lg:h-8" />
           ) : (
-            <TriageBadge value={bug.triageClassification} className="self-center justify-self-start" />
+            <TriageBadge value={bug.triageClassification} />
           )}
+        </CardField>
+        <CardField label="Status">
           {statusEditable ? (
-            <InlineStatusSelect bug={bug} onChange={onStatus} />
+            <InlineStatusSelect
+              bug={bug}
+              onChange={onStatus}
+              anyStatus={user.role === "ADMIN"}
+              className="sm:w-full lg:h-8"
+            />
           ) : (
-            <StatusBadge value={bug.workflowStatus} className="self-center justify-self-start" />
+            <StatusBadge value={bug.workflowStatus} />
           )}
-        </div>
-      )}
+        </CardField>
+      </div>
     </li>
   );
 }

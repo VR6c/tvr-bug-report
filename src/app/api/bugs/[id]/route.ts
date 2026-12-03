@@ -13,6 +13,7 @@ import { badRequest, forbidden, notFound, requireRole, requireUser } from "@/lib
 import { parseAttachmentUrls, serializeAuditLog, serializeBug } from "@/lib/bug-serializer";
 import {
   FIELD_LABELS,
+  REPORTER_FIELDS,
   fieldsAllowedForRole,
   isTransitionAllowed,
   resolveRequestedStatus,
@@ -145,6 +146,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         return badRequest("Closed tickets are read-only", 422);
       }
     }
+    if (
+      user.role === "PRODUCT_QA" &&
+      bug.workflowStatus === "CLOSED" &&
+      presentFields.some((f) => (REPORTER_FIELDS as readonly string[]).includes(f))
+    ) {
+      return badRequest("Closed tickets are read-only", 422);
+    }
     for (const field of presentFields) {
       if (!allowed.has(field)) {
         return forbidden(`Field '${FIELD_LABELS[field]}' cannot be edited by your role`);
@@ -182,7 +190,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const nextStatus = resolveRequestedStatus(body.triageClassification, body.workflowStatus);
 
     if (nextStatus && nextStatus !== currentStatus) {
-      if (!isTransitionAllowed(currentStatus, nextStatus, body.triageClassification)) {
+      // ADMIN has full access: may move a ticket to any status (incl. reopening).
+      if (
+        user.role !== "ADMIN" &&
+        !isTransitionAllowed(currentStatus, nextStatus, body.triageClassification)
+      ) {
         return badRequest(
           `Cannot move ticket from '${WORKFLOW_LABELS[currentStatus]}' to '${WORKFLOW_LABELS[nextStatus]}'`,
           422,

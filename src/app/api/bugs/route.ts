@@ -1,6 +1,6 @@
 /**
  * GET  /api/bugs — paginated, filterable, sortable bug list (NFR-03).
- * POST /api/bugs — create a bug report (REPORTER / ADMIN only).
+ * POST /api/bugs — create a bug report (REPORTER / PRODUCT_QA / ADMIN).
  */
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -177,7 +177,7 @@ const createBugSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole(["REPORTER", "ADMIN"]);
+    const ctx = await requireRole(["REPORTER", "PRODUCT_QA", "ADMIN"]);
     if ("response" in ctx) return ctx.response;
 
     let raw: unknown;

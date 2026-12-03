@@ -19,6 +19,10 @@ import type {
   UserDTO,
 } from "./types";
 
+type SignedUploadTarget =
+  | { method: "PUT"; url: string; headers?: Record<string, string> }
+  | { method: "POST"; url: string; fields: Record<string, string> };
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -138,6 +142,10 @@ export const api = {
       body: JSON.stringify({ name }),
     });
   },
+  async deleteFeature(id: number) {
+    return request<{ ok: true }>(`/api/features/${id}`, { method: "DELETE" });
+  },
+
   async updateFeature(id: number, patch: { name?: string; isActive?: boolean }) {
     return request<{ feature: FeatureDTO }>(`/api/features/${id}`, {
       method: "PATCH",
@@ -164,6 +172,10 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  async deleteUser(id: number) {
+    return request<{ ok: true }>(`/api/users/${id}`, { method: "DELETE" });
+  },
+
   async updateUser(
     id: number,
     patch: { fullName?: string; role?: Role; isActive?: boolean },
@@ -203,10 +215,42 @@ export const api = {
   },
 
   /* -------------------------------- uploads -------------------------------- */
+  /** Direct-to-storage upload via a presigned target; falls back to the proxy route. */
   async uploadFile(file: File) {
-    const form = new FormData();
-    form.set("file", file);
-    return request<{ url: string }>("/api/upload", { method: "POST", body: form });
+    let signed: { url: string; upload: SignedUploadTarget };
+    try {
+      signed = await request<{ url: string; upload: SignedUploadTarget }>("/api/upload/sign", {
+        method: "POST",
+        body: JSON.stringify({ fileName: file.name, size: file.size }),
+      });
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 501) throw err;
+      const form = new FormData();
+      form.set("file", file);
+      return request<{ url: string }>("/api/upload", { method: "POST", body: form });
+    }
+
+    const { upload } = signed;
+    let res: Response;
+    try {
+      if (upload.method === "POST") {
+        const form = new FormData();
+        for (const [k, v] of Object.entries(upload.fields)) form.set(k, v);
+        form.set("file", file); // S3 requires the file to be the last field
+        res = await fetch(upload.url, { method: "POST", body: form });
+      } else {
+        res = await fetch(upload.url, { method: "PUT", headers: upload.headers, body: file });
+      }
+    } catch {
+      throw new ApiError("Upload failed. Check your connection and try again.", 0);
+    }
+    if (!res.ok) {
+      throw new ApiError(
+        res.status === 403 ? "Upload was rejected (file too large or link expired)." : `Upload failed (${res.status})`,
+        res.status,
+      );
+    }
+    return { url: signed.url };
   },
 
   /* ----------------------------- import / export --------------------------- */

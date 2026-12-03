@@ -1,5 +1,6 @@
 /**
  * PATCH /api/features/[id] — rename a feature and/or toggle its active flag (ADMIN only).
+ * DELETE /api/features/[id] — remove an unused feature (ADMIN only).
  */
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -76,6 +77,38 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
   } catch (error) {
     console.error("PATCH /api/features/[id] failed:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const ctx = await requireRole(["ADMIN"]);
+    if ("response" in ctx) return ctx.response;
+
+    const { id } = await params;
+    const featureId = Number(id);
+    if (!Number.isInteger(featureId) || featureId <= 0) return notFound("Feature not found");
+
+    const feature = await db.feature.findUnique({
+      where: { id: featureId },
+      select: { id: true, _count: { select: { bugReports: true } } },
+    });
+    if (!feature) return notFound("Feature not found");
+
+    if (feature._count.bugReports > 0) {
+      return NextResponse.json(
+        {
+          error: `Feature is used by ${feature._count.bugReports} bug report(s). Deactivate it instead.`,
+        },
+        { status: 409 },
+      );
+    }
+
+    await db.feature.delete({ where: { id: featureId } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/features/[id] failed:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

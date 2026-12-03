@@ -633,9 +633,6 @@ export function ByFeatureView() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold sm:text-xl">Bug Reports by Feature</h1>
-          <p className="text-sm text-muted-foreground">
-            Per-feature breakdown with drill-down. All timestamps in ICT (UTC+7).
-          </p>
         </div>
         {selectedStats ? (
           <Button

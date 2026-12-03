@@ -1,5 +1,6 @@
 /**
  * PATCH /api/users/[id] — edit fullName / role / isActive (ADMIN only).
+ * DELETE /api/users/[id] — remove a user with no history (ADMIN only).
  * Includes self-protection: admins cannot change their own role or
  * deactivate their own account.
  */
@@ -75,6 +76,50 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ user: toUserDTO(updated) });
   } catch (error) {
     console.error("PATCH /api/users/[id] failed:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const ctx = await requireRole(["ADMIN"]);
+    if ("response" in ctx) return ctx.response;
+
+    const { id } = await params;
+    const targetId = Number(id);
+    if (!Number.isInteger(targetId) || targetId <= 0) return notFound("User not found");
+
+    if (targetId === ctx.user.id) {
+      return badRequest("You cannot delete your own account", 422);
+    }
+
+    const target = await db.user.findUnique({
+      where: { id: targetId },
+      select: {
+        id: true,
+        _count: {
+          select: { reportedBugs: true, assignedBugs: true, auditLogs: true },
+        },
+      },
+    });
+    if (!target) return notFound("User not found");
+
+    const { reportedBugs, assignedBugs, auditLogs } = target._count;
+    if (reportedBugs + assignedBugs + auditLogs > 0) {
+      return NextResponse.json(
+        { error: "User has bug history and cannot be deleted. Deactivate the account instead." },
+        { status: 409 },
+      );
+    }
+
+    await db.$transaction([
+      db.notification.deleteMany({ where: { userId: targetId } }),
+      db.user.delete({ where: { id: targetId } }),
+    ]);
+    invalidateUserCache(targetId);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/users/[id] failed:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

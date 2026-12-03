@@ -28,7 +28,7 @@ export const FIELD_LABELS: Record<string, string> = {
   assigneeId: "Assignee",
 };
 
-const REPORTER_FIELDS = [
+export const REPORTER_FIELDS = [
   "featureId",
   "screenName",
   "issueSummary",
@@ -52,7 +52,7 @@ export function fieldsAllowedForRole(role: Role): Set<string> {
     case "REPORTER":
       return new Set(REPORTER_FIELDS);
     case "PRODUCT_QA":
-      return new Set(QA_FIELDS);
+      return new Set([...REPORTER_FIELDS, ...QA_FIELDS]);
     case "DEVELOPER":
       return new Set(DEVELOPER_FIELDS);
     default:
