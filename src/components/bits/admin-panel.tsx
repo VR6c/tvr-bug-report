@@ -73,25 +73,15 @@ import { ROLES, ROLE_LABELS, type ImportResultDTO, type Role, type SessionUser }
 import { useUiStore } from "@/store/ui";
 import {
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Download,
   Plus,
   Trash2,
   Upload,
   UserPlus,
 } from "lucide-react";
+import { Pager } from "@/components/bits/pager";
 import { toast } from "sonner";
-
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0] ?? "")
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
+import { initials } from "@/lib/utils";
 
 function DeleteButton({
   label,
@@ -773,28 +763,13 @@ function AuditLogTab() {
           <span className="text-xs text-muted-foreground" aria-live="polite">
             Page {page} of {totalPages} · {total} entries
           </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-              aria-label="Previous audit log page"
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="size-8"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              aria-label="Next audit log page"
-            >
-              <ChevronRight className="size-4" aria-hidden />
-            </Button>
-          </div>
+          <Pager
+            page={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            showPageLabel={false}
+            label="audit log page"
+          />
         </div>
       </CardContent>
     </Card>

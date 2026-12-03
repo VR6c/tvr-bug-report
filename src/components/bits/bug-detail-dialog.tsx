@@ -4,7 +4,7 @@
  * BITS — global ticket detail dialog, driven by useUiStore.selectedBugId.
  * Mounted once inside AppShell so it can be opened from any view.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -65,21 +65,12 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
-  FileText,
   Info,
   Pencil,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useUiStore } from "@/store/ui";
-
-function basename(url: string): string {
-  try {
-    return decodeURIComponent(url.split("/").pop() || url);
-  } catch {
-    return url;
-  }
-}
 
 function MetaRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (

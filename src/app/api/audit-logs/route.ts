@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { badRequest, requireRole } from "@/lib/auth";
+import { badRequest, requireRole, serverError } from "@/lib/auth";
 import { serializeAuditLog } from "@/lib/bug-serializer";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,6 @@ export async function GET(request: Request) {
       pageSize: q.pageSize,
     });
   } catch (error) {
-    console.error("GET /api/audit-logs failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/audit-logs", error);
   }
 }

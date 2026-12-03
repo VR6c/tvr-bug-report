@@ -7,10 +7,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { badRequest, invalidateUserCache, notFound, requireRole } from "@/lib/auth";
+import { badRequest, invalidateUserCache, notFound, requireRole, serverError } from "@/lib/auth";
 import { ROLES } from "@/lib/types";
-import type { Role, UserDTO } from "@/lib/types";
-import type { User } from "@prisma/client";
+import { toUserDTO } from "@/lib/bug-serializer";
 
 export const dynamic = "force-dynamic";
 
@@ -24,17 +23,6 @@ const updateUserSchema = z.object({
   role: z.enum(ROLES).optional(),
   isActive: z.boolean().optional(),
 });
-
-function toUserDTO(user: User): UserDTO {
-  return {
-    id: user.id,
-    fullName: user.fullName,
-    email: user.email,
-    role: user.role as Role,
-    isActive: user.isActive,
-    createdAt: user.createdAt.toISOString(),
-  };
-}
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -75,8 +63,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     invalidateUserCache(targetId);
     return NextResponse.json({ user: toUserDTO(updated) });
   } catch (error) {
-    console.error("PATCH /api/users/[id] failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("PATCH /api/users/[id]", error);
   }
 }
 
@@ -119,7 +106,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     invalidateUserCache(targetId);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("DELETE /api/users/[id] failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("DELETE /api/users/[id]", error);
   }
 }

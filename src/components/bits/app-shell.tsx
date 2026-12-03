@@ -5,7 +5,7 @@
  * desktop, fixed bottom tab bar on mobile), notifications and user menu.
  */
 import { useEffect } from "react";
-import { cn } from "@/lib/utils";
+import { cn, initials } from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,17 +17,32 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RoleBadge } from "@/components/bits/badges";
-import { AdminPanel } from "@/components/bits/admin-panel";
 import { BugDetailDialog } from "@/components/bits/bug-detail-dialog";
-import { BugForm } from "@/components/bits/bug-form";
 import { BugGrid } from "@/components/bits/bug-grid";
-import { ByFeatureView } from "@/components/bits/by-feature-view";
-import { MyQueue } from "@/components/bits/my-queue";
 import { NotificationsBell } from "@/components/bits/notifications-bell";
 import { canCreate } from "@/components/bits/permissions";
 import { useLogout } from "@/lib/queries";
 import type { SessionUser } from "@/lib/types";
+
+// Tab views are split out so each loads only when its tab is first opened.
+const viewLoading = () => <Skeleton className="h-64 w-full" />;
+const AdminPanel = dynamic(
+  () => import("@/components/bits/admin-panel").then((m) => m.AdminPanel),
+  { loading: viewLoading },
+);
+const BugForm = dynamic(() => import("@/components/bits/bug-form").then((m) => m.BugForm), {
+  loading: viewLoading,
+});
+const ByFeatureView = dynamic(
+  () => import("@/components/bits/by-feature-view").then((m) => m.ByFeatureView),
+  { loading: viewLoading },
+);
+const MyQueue = dynamic(() => import("@/components/bits/my-queue").then((m) => m.MyQueue), {
+  loading: viewLoading,
+});
 import type { ViewKey } from "@/store/ui";
 import { useUiStore } from "@/store/ui";
 import {
@@ -42,16 +57,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0] ?? "")
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-}
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -148,7 +153,6 @@ export function AppShell({ user }: { user: SessionUser }) {
         <div className="mx-auto flex h-14 w-full max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-6">
           {/* Brand */}
           <div className="flex shrink-0 items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/bug.png" alt="" className="size-8 rounded-md" />
             <div className="leading-tight">
               <p className="text-sm font-semibold tracking-tight">tvr-bug-report</p>

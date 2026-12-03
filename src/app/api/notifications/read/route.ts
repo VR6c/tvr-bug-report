@@ -4,7 +4,7 @@
  */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireUser, serverError } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,6 @@ export async function POST() {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("POST /api/notifications/read failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/notifications/read", error);
   }
 }

@@ -4,7 +4,7 @@
  */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireUser, serverError } from "@/lib/auth";
 import { serializeNotification } from "@/lib/bug-serializer";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,6 @@ export async function GET() {
 
     return NextResponse.json({ data: rows.map(serializeNotification), unreadCount });
   } catch (error) {
-    console.error("GET /api/notifications failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/notifications", error);
   }
 }

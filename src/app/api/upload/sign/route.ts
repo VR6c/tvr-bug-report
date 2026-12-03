@@ -8,7 +8,7 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
+import { requireUser, serverError } from "@/lib/auth";
 import {
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_LABEL,
@@ -73,7 +73,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ url: `/api/files/${key}`, upload });
   } catch (error) {
-    console.error("POST /api/upload/sign failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/upload/sign", error);
   }
 }

@@ -4,14 +4,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import {
-  SESSION_COOKIE,
-  createSessionToken,
-  forbidden,
-  sessionCookieOptions,
-  unauthorized,
-  verifyPassword,
-} from "@/lib/auth";
+import { SESSION_COOKIE, createSessionToken, forbidden, serverError, sessionCookieOptions, unauthorized, verifyPassword } from "@/lib/auth";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import type { Role } from "@/lib/types";
 
@@ -91,7 +84,6 @@ export async function POST(request: Request) {
     res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
     return res;
   } catch (error) {
-    console.error("POST /api/auth/login failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/auth/login", error);
   }
 }

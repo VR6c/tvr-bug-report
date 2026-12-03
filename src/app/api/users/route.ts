@@ -7,24 +7,12 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { badRequest, requireRole, requireUser } from "@/lib/auth";
+import { badRequest, requireRole, requireUser, serverError } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth";
 import { ROLES } from "@/lib/types";
-import type { Role, UserDTO } from "@/lib/types";
-import type { User } from "@prisma/client";
+import { toUserDTO } from "@/lib/bug-serializer";
 
 export const dynamic = "force-dynamic";
-
-function toUserDTO(user: User): UserDTO {
-  return {
-    id: user.id,
-    fullName: user.fullName,
-    email: user.email,
-    role: user.role as Role,
-    isActive: user.isActive,
-    createdAt: user.createdAt.toISOString(),
-  };
-}
 
 export async function GET() {
   try {
@@ -48,8 +36,7 @@ export async function GET() {
       })),
     });
   } catch (error) {
-    console.error("GET /api/users failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/users", error);
   }
 }
 
@@ -109,7 +96,6 @@ export async function POST(request: Request) {
       throw error;
     }
   } catch (error) {
-    console.error("POST /api/users failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/users", error);
   }
 }

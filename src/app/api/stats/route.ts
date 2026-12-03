@@ -3,7 +3,7 @@
  */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireUser, serverError } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,6 @@ export async function GET() {
       closed,
     });
   } catch (error) {
-    console.error("GET /api/stats failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/stats", error);
   }
 }

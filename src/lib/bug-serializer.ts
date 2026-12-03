@@ -3,7 +3,7 @@
  * All dates are converted to ISO-8601 UTC instants; enums are mapped as-is
  * (stored as validated plain strings).
  */
-import { Prisma } from "@prisma/client";
+import { Prisma, type User } from "@prisma/client";
 import { isSafeAttachmentUrl } from "./attachments";
 import type {
   AuditLogDTO,
@@ -12,6 +12,7 @@ import type {
   NotificationDTO,
   Role,
   TriageClassification,
+  UserDTO,
   WorkflowStatus,
 } from "./types";
 
@@ -142,5 +143,16 @@ export function serializeNotification(notification: NotificationLike): Notificat
     type: notification.type as NotificationDTO["type"],
     isRead: notification.isRead,
     createdAt: notification.createdAt.toISOString(),
+  };
+}
+
+export function toUserDTO(user: User): UserDTO {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email,
+    role: user.role as Role,
+    isActive: user.isActive,
+    createdAt: user.createdAt.toISOString(),
   };
 }

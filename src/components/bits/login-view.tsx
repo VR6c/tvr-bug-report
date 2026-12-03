@@ -58,7 +58,6 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
       {/* Brand panel — desktop only */}
       <aside className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/bug.png" alt="" className="size-10 rounded-md" />
           <span className="text-lg font-semibold tracking-tight">tvr-bug-report</span>
         </div>
@@ -79,7 +78,6 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
       <main className="flex items-start justify-center px-4 py-8 sm:items-center sm:px-6 sm:py-12">
         <div className="w-full max-w-md space-y-6">
           <div className="flex items-center gap-3 lg:hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/bug.png" alt="" className="size-10 rounded-md" />
             <div className="leading-tight">
               <p className="text-lg font-semibold tracking-tight">tvr-bug-report</p>
