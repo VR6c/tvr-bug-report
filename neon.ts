@@ -4,7 +4,15 @@ export default defineConfig({
   // Declare your Neon services here
   auth: false,
   // Live notifications. List every origin the browser app runs on.
-  preview: { realtime: { allowedOrigins: ["http://localhost:3000"] } },
+  preview: {
+    realtime: {
+      allowedOrigins: [
+        "http://localhost:3000",
+        "https://tvr-bug-report.teamproduct.site",
+        "https://tvr-bug-tracking.vercel.app",
+      ],
+    },
+  },
   buckets: {
     // "private" is the default; use "public_read" for anonymous reads
     uploads: { access: "private" },
