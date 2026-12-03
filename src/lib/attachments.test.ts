@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  COMMENT_MAX_ATTACHMENTS,
   attachmentUrlsSchema,
+  commentAttachmentUrlsSchema,
   extensionOf,
+  hasCommentContent,
   isAllowedUploadExtension,
   isInlineExtension,
   isSafeAttachmentUrl,
@@ -51,4 +54,33 @@ test("only raster images and videos render inline", () => {
   assert.ok(isInlineExtension(".mp4"));
   assert.equal(isInlineExtension(".pdf"), false);
   assert.equal(isInlineExtension(".txt"), false);
+});
+
+test("comment attachments are capped lower than ticket attachments", () => {
+  const ok = Array.from({ length: COMMENT_MAX_ATTACHMENTS }, () => GOOD);
+  assert.ok(commentAttachmentUrlsSchema.safeParse(ok).success);
+  assert.ok(!commentAttachmentUrlsSchema.safeParse([...ok, GOOD]).success);
+  assert.ok(attachmentUrlsSchema.safeParse([...ok, GOOD]).success);
+});
+
+test("comment attachments reject anything that was not uploaded", () => {
+  for (const bad of ["https://evil.test/a.png", "javascript:alert(1)", "/api/files/../../etc/passwd", "/api/files/x.png"]) {
+    assert.ok(!commentAttachmentUrlsSchema.safeParse([bad]).success, bad);
+  }
+});
+
+test("attachment URLs must use an allowlisted extension", () => {
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  for (const ext of [".html", ".svg", ".exe", ".js"]) {
+    assert.ok(!isSafeAttachmentUrl(`/api/files/${id}${ext}`), ext);
+  }
+  assert.ok(isSafeAttachmentUrl(`/api/files/${id}.PDF`.toLowerCase()));
+});
+
+test("a comment needs text or an attachment", () => {
+  assert.ok(hasCommentContent("hi", []));
+  assert.ok(hasCommentContent("", [GOOD]));
+  assert.ok(hasCommentContent("   ", [GOOD]));
+  assert.ok(!hasCommentContent("", []));
+  assert.ok(!hasCommentContent("   \n", []));
 });

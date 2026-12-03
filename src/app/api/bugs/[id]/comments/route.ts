@@ -1,26 +1,37 @@
 /**
  * GET  /api/bugs/[id]/comments — the ticket's comments, oldest first.
  * POST /api/bugs/[id]/comments — add a comment (any signed-in user) and
- *                                notify the reporter and assignee.
+ *                                notify the reporter, assignee and @mentioned users.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { badRequest, notFound, requireUser } from "@/lib/auth";
-import { commentRecipients } from "@/lib/bug-rules";
+import { commentNotificationTargets, MAX_MENTIONS, validMentionIds } from "@/lib/bug-rules";
 import { serializeComment } from "@/lib/bug-serializer";
 import { COMMENT_MAX_LENGTH } from "@/lib/types";
+import { commentAttachmentUrlsSchema, hasCommentContent } from "@/lib/attachments";
 import { parseId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const commentSchema = z.object({
-  body: z
-    .string()
-    .trim()
-    .min(1, "Comment cannot be empty")
-    .max(COMMENT_MAX_LENGTH, `Comment must be at most ${COMMENT_MAX_LENGTH} characters`),
-});
+const commentSchema = z
+  .object({
+    // May be empty when the comment carries attachments.
+    body: z
+      .string()
+      .trim()
+      .max(COMMENT_MAX_LENGTH, `Comment must be at most ${COMMENT_MAX_LENGTH} characters`)
+      .default(""),
+    // Ids picked in the @ picker; the server re-checks them against the body.
+    mentionedUserIds: z.array(z.number().int().positive()).max(50).default([]),
+    // URLs returned by POST /api/upload; the schema only accepts that exact shape.
+    attachmentUrls: commentAttachmentUrlsSchema.default([]),
+  })
+  .refine((c) => hasCommentContent(c.body, c.attachmentUrls), {
+    message: "Comment cannot be empty",
+    path: ["body"],
+  });
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -39,7 +50,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       take: 500,
       include: { author: true },
     });
-    return NextResponse.json({ data: comments.map(serializeComment) });
+    const mentionIds = [...new Set(comments.flatMap((c) => c.mentionedUserIds))];
+    const mentioned =
+      mentionIds.length > 0
+        ? await db.user.findMany({
+            where: { id: { in: mentionIds } },
+            select: { id: true, fullName: true },
+          })
+        : [];
+    const usersById = new Map(mentioned.map((u) => [u.id, u]));
+    return NextResponse.json({ data: comments.map((c) => serializeComment(c, usersById)) });
   } catch (error) {
     console.error("GET /api/bugs/[id]/comments failed:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -72,27 +92,57 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (!bug) return notFound("Bug report not found");
 
-    const message = `${user.fullName} commented on ticket #${bugId}: "${parsed.data.body.slice(0, 80)}"`;
+    const { body, mentionedUserIds } = parsed.data;
+    const attachmentUrls = [...new Set(parsed.data.attachmentUrls)];
+    const candidates =
+      mentionedUserIds.length > 0
+        ? await db.user.findMany({
+            where: { id: { in: mentionedUserIds }, isActive: true },
+            select: { id: true, fullName: true },
+          })
+        : [];
+    const mentionIds = validMentionIds(body, mentionedUserIds, candidates, user.id).slice(
+      0,
+      MAX_MENTIONS,
+    );
+    const targets = commentNotificationTargets(bug, user.id, mentionIds);
+
+    const excerpt = body.slice(0, 80);
     const comment = await db.$transaction(async (tx) => {
       const row = await tx.comment.create({
-        data: { bugReportId: bugId, authorId: user.id, body: parsed.data.body },
+        data: {
+          bugReportId: bugId,
+          authorId: user.id,
+          body,
+          mentionedUserIds: mentionIds,
+          attachmentUrls: JSON.stringify(attachmentUrls),
+        },
         include: { author: true },
       });
-      const recipients = commentRecipients(bug, user.id);
-      if (recipients.length > 0) {
-        await tx.notification.createMany({
-          data: recipients.map((userId) => ({
-            userId,
-            bugReportId: bugId,
-            type: "COMMENT",
-            message,
-          })),
-        });
+      const notifications = [
+        ...targets.comment.map((userId) => ({
+          userId,
+          bugReportId: bugId,
+          type: "COMMENT",
+          message: body
+            ? `${user.fullName} commented on ticket #${bugId}: "${excerpt}"`
+            : `${user.fullName} attached ${attachmentUrls.length} file(s) to ticket #${bugId}`,
+        })),
+        ...targets.mention.map((userId) => ({
+          userId,
+          bugReportId: bugId,
+          type: "MENTION",
+          message: `${user.fullName} mentioned you on ticket #${bugId}: "${excerpt}"`,
+        })),
+      ];
+      if (notifications.length > 0) {
+        await tx.notification.createMany({ data: notifications });
       }
       return row;
     });
 
-    return NextResponse.json({ comment: serializeComment(comment) }, { status: 201 });
+    const usersById = new Map(candidates.map((u) => [u.id, u]));
+    return NextResponse.json({ comment: serializeComment(comment, usersById) }, { status: 201 });
   } catch (error) {
     console.error("POST /api/bugs/[id]/comments failed:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

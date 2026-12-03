@@ -2,11 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FIELD_LABELS,
+  MAX_MENTIONS,
+  bodyMentions,
   canDeleteComment,
+  commentNotificationTargets,
   commentRecipients,
   fieldsAllowedForRole,
   isTransitionAllowed,
   resolveRequestedStatus,
+  validMentionIds,
 } from "./bug-rules.ts";
 import { ROLES, WORKFLOW_STATUSES, type WorkflowStatus } from "./types.ts";
 
@@ -80,6 +84,35 @@ test("comment recipients are deduped and exclude the author", () => {
   assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: null }, 3), [1]);
   assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: 2 }, 1), [2]);
   assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: null }, 1), []);
+});
+
+test("bodyMentions matches whole @Full Name only", () => {
+  assert.ok(bodyMentions("hi @Ann Lee, please look", "Ann Lee"));
+  assert.ok(bodyMentions("@Ann Lee", "Ann Lee"));
+  assert.ok(!bodyMentions("hi @Ann Leeds", "Ann Lee"));
+  assert.ok(!bodyMentions("mail x@Ann Lee", "Ann Lee"));
+  assert.ok(!bodyMentions("hi Ann Lee", "Ann Lee"));
+});
+
+test("validMentionIds drops unknown, author, stale and duplicate ids and caps the list", () => {
+  const users = [
+    { id: 1, fullName: "Ann Lee" },
+    { id: 2, fullName: "Bob" },
+    { id: 3, fullName: "Cy" },
+  ];
+  assert.deepEqual(validMentionIds("@Ann Lee @Bob", [1, 2, 1], users, 9), [1, 2]);
+  assert.deepEqual(validMentionIds("@Ann Lee @Bob", [1, 2], users, 2), [1]);
+  assert.deepEqual(validMentionIds("@Ann Lee", [1, 2, 99], users, 9), [1]);
+  const many = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, fullName: `U${i + 1}x` }));
+  const body = many.map((u) => `@${u.fullName}`).join(" ");
+  assert.equal(validMentionIds(body, many.map((u) => u.id), many, 99).length, MAX_MENTIONS);
+});
+
+test("mentioned users get MENTION only; author is never notified", () => {
+  const bug = { reporterId: 1, assigneeId: 2 };
+  assert.deepEqual(commentNotificationTargets(bug, 3, []), { comment: [1, 2], mention: [] });
+  assert.deepEqual(commentNotificationTargets(bug, 3, [1, 4]), { comment: [2], mention: [1, 4] });
+  assert.deepEqual(commentNotificationTargets(bug, 1, [1, 4]), { comment: [2], mention: [4] });
 });
 
 test("only the author or an admin may delete a comment", () => {

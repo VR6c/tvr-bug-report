@@ -31,6 +31,9 @@ const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".webm"]);
 /** Image and video types are safe to render inline; everything else downloads. */
 const INLINE_EXTENSIONS = new Set([...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS]);
 
+/** Value for <input accept>, derived from the allowlist so inputs cannot drift from the server. */
+export const UPLOAD_ACCEPT = Object.keys(UPLOAD_CONTENT_TYPES).join(",");
+
 export function extensionOf(fileName: string): string {
   const match = fileName.match(/\.[A-Za-z0-9]{1,8}$/);
   return match ? match[0].toLowerCase() : "";
@@ -56,9 +59,22 @@ export function isInlineExtension(ext: string): boolean {
 const ATTACHMENT_URL_PATTERN = /^\/api\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,8}$/i;
 
 export function isSafeAttachmentUrl(url: string): boolean {
-  return ATTACHMENT_URL_PATTERN.test(url);
+  return ATTACHMENT_URL_PATTERN.test(url) && isAllowedUploadExtension(extensionOf(url));
 }
 
-export const attachmentUrlsSchema = z
-  .array(z.string().refine(isSafeAttachmentUrl, "Attachment must be an uploaded file"))
-  .max(20, "At most 20 attachments");
+const attachmentUrlSchema = z
+  .string()
+  .refine(isSafeAttachmentUrl, "Attachment must be an uploaded file");
+
+export const attachmentUrlsSchema = z.array(attachmentUrlSchema).max(20, "At most 20 attachments");
+
+export const COMMENT_MAX_ATTACHMENTS = 5;
+
+export const commentAttachmentUrlsSchema = z
+  .array(attachmentUrlSchema)
+  .max(COMMENT_MAX_ATTACHMENTS, `At most ${COMMENT_MAX_ATTACHMENTS} attachments per comment`);
+
+/** A comment needs text or at least one attachment. */
+export function hasCommentContent(body: string, attachmentUrls: string[]): boolean {
+  return body.trim().length > 0 || attachmentUrls.length > 0;
+}

@@ -95,6 +95,10 @@ model Comment {
   authorId    Int
   author      User      @relation(fields: [authorId], references: [id])
   body        String
+  // Users @mentioned by full name in the body (validated server-side)
+  mentionedUserIds Int[]  @default([])
+  // JSON string array of uploaded file URLs (same shape as BugReport.attachmentUrls)
+  attachmentUrls   String @default("[]")
   createdAt   DateTime  @default(now())
 
   @@index([bugReportId])
@@ -107,7 +111,7 @@ model Notification {
   user        User     @relation(fields: [userId], references: [id])
   bugReportId Int
   message     String
-  // NEED_INFO | READY_FOR_QA | ASSIGNED | COMMENT
+  // NEED_INFO | READY_FOR_QA | ASSIGNED | COMMENT | MENTION
   type        String
   isRead      Boolean  @default(false)
   createdAt   DateTime @default(now())

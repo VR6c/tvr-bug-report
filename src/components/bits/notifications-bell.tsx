@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   ClipboardCheck,
   MessageCircle,
+  AtSign,
   MessageCircleQuestion,
   UserPlus,
   type LucideIcon,
@@ -27,6 +28,7 @@ const TYPE_ICONS: Record<NotificationDTO["type"], { Icon: LucideIcon; className:
   READY_FOR_QA: { Icon: ClipboardCheck, className: "text-success-soft-foreground" },
   ASSIGNED: { Icon: UserPlus, className: "text-warn-soft-foreground" },
   COMMENT: { Icon: MessageCircle, className: "text-muted-foreground" },
+  MENTION: { Icon: AtSign, className: "text-info-soft-foreground" },
 };
 
 function NotificationItem({

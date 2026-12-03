@@ -116,10 +116,15 @@ export const api = {
   async listComments(bugId: number) {
     return request<{ data: CommentDTO[] }>(`/api/bugs/${bugId}/comments`);
   },
-  async addComment(bugId: number, body: string) {
+  async addComment(
+    bugId: number,
+    body: string,
+    mentionedUserIds: number[] = [],
+    attachmentUrls: string[] = [],
+  ) {
     return request<{ comment: CommentDTO }>(`/api/bugs/${bugId}/comments`, {
       method: "POST",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, mentionedUserIds, attachmentUrls }),
     });
   },
   async deleteComment(bugId: number, commentId: number) {
@@ -132,7 +137,7 @@ export const api = {
     return request<{ data: FeatureStatsDTO[] }>("/api/bugs/by-feature");
   },
   async createBug(
-    payload: Omit<BugPatchPayload, "triageClassification" | "likelyCause" | "fixRequirement" | "workflowStatus" | "assigneeId">,
+    payload: Omit<BugPatchPayload, "triageClassification" | "likelyCause" | "fixRequirement">,
   ) {
     return request<{ bug: BugReportDTO }>("/api/bugs", {
       method: "POST",

@@ -91,6 +91,56 @@ export function commentRecipients(
   return [...ids];
 }
 
+export const MAX_MENTIONS = 10;
+
+/** True when `@fullName` appears in the body as a whole mention (not inside an email or a longer name). */
+export function bodyMentions(body: string, fullName: string): boolean {
+  const token = `@${fullName}`;
+  const word = /[\p{L}\p{N}_]/u;
+  for (let i = body.indexOf(token); i !== -1; i = body.indexOf(token, i + 1)) {
+    const before = i === 0 ? "" : body[i - 1];
+    const after = body[i + token.length] ?? "";
+    if (!word.test(before) && !word.test(after)) return true;
+  }
+  return false;
+}
+
+/**
+ * Keeps only the requested ids that are real candidates, are not the author and
+ * are still written in the body; deduped and capped at MAX_MENTIONS.
+ */
+export function validMentionIds(
+  body: string,
+  requestedIds: number[],
+  candidates: { id: number; fullName: string }[],
+  authorId: number,
+): number[] {
+  const byId = new Map(candidates.map((c) => [c.id, c.fullName]));
+  const ids = new Set<number>();
+  for (const id of requestedIds) {
+    const name = byId.get(id);
+    if (name === undefined || id === authorId) continue;
+    if (bodyMentions(body, name)) ids.add(id);
+    if (ids.size === MAX_MENTIONS) break;
+  }
+  return [...ids];
+}
+
+/**
+ * Who gets which notification for a new comment. Mentioned users get MENTION only,
+ * so a reporter/assignee who is also mentioned is not notified twice.
+ */
+export function commentNotificationTargets(
+  bug: { reporterId: number; assigneeId: number | null },
+  authorId: number,
+  mentionedIds: number[],
+): { comment: number[]; mention: number[] } {
+  const mention = mentionedIds.filter((id) => id !== authorId);
+  const mentioned = new Set(mention);
+  const comment = commentRecipients(bug, authorId).filter((id) => !mentioned.has(id));
+  return { comment, mention: [...new Set(mention)] };
+}
+
 /** Authors may delete their own comments; ADMIN may delete any. */
 export function canDeleteComment(
   user: { id: number; role: Role },

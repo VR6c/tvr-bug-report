@@ -10,7 +10,7 @@ import { attachmentUrlsSchema } from "@/lib/attachments";
 import { badRequest, requireRole, requireUser } from "@/lib/auth";
 import { serializeBug } from "@/lib/bug-serializer";
 import { ictDayEndUtc, ictDayStartUtc } from "@/lib/ict";
-import { TRIAGE_CLASSIFICATIONS, WORKFLOW_STATUSES } from "@/lib/types";
+import { ALLOWED_STATUS_TRANSITIONS, TRIAGE_CLASSIFICATIONS, WORKFLOW_STATUSES } from "@/lib/types";
 import type { WorkflowStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -173,6 +173,8 @@ const createBugSchema = z.object({
   deviceOsInfo: z.string().max(150).nullish(),
   occurredAt: z.string().min(1, "Occurred At is required"),
   attachmentUrls: attachmentUrlsSchema.default([]),
+  workflowStatus: z.enum(WORKFLOW_STATUSES).optional(),
+  assigneeId: z.number().int().nullish(),
 });
 
 export async function POST(request: Request) {
@@ -202,6 +204,30 @@ export async function POST(request: Request) {
       return badRequest("Occurred At is not a valid datetime");
     }
 
+    // Status and assignee are QA-only, same as on PATCH.
+    const canSetTriageFields = ctx.user.role === "PRODUCT_QA" || ctx.user.role === "ADMIN";
+    const wantsStatus = body.workflowStatus !== undefined && body.workflowStatus !== "NEW";
+    const wantsAssignee = body.assigneeId !== undefined && body.assigneeId !== null;
+    if ((wantsStatus || wantsAssignee) && !canSetTriageFields) {
+      return NextResponse.json(
+        { error: "Only Product QA or Admin can set status or assignee" },
+        { status: 403 },
+      );
+    }
+    if (
+      wantsStatus &&
+      ctx.user.role !== "ADMIN" &&
+      !ALLOWED_STATUS_TRANSITIONS.NEW.includes(body.workflowStatus!)
+    ) {
+      return badRequest("A new ticket can only start as New, Triaged or In Progress");
+    }
+    if (wantsAssignee) {
+      const assigneeUser = await db.user.findUnique({ where: { id: body.assigneeId! } });
+      if (!assigneeUser || !assigneeUser.isActive) {
+        return badRequest("Assignee must be an existing active user");
+      }
+    }
+
     const bug = await db.bugReport.create({
       data: {
         featureId: body.featureId,
@@ -215,6 +241,8 @@ export async function POST(request: Request) {
         attachmentUrls: JSON.stringify(body.attachmentUrls),
         occurredAt,
         // triageClassification defaults to PENDING, workflowStatus to NEW.
+        ...(wantsStatus ? { workflowStatus: body.workflowStatus } : {}),
+        ...(wantsAssignee ? { assigneeId: body.assigneeId! } : {}),
         reporterId: ctx.user.id,
       },
       include: { feature: true, reporter: true, assignee: true },
