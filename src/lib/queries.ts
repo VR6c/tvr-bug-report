@@ -105,8 +105,8 @@ export function useComments(bugId: number | null) {
 export function useAddComment(bugId: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { body: string; mentionedUserIds?: number[] }) =>
-      api.addComment(bugId, input.body, input.mentionedUserIds),
+    mutationFn: (input: { body: string; mentionedUserIds?: number[]; attachmentUrls?: string[] }) =>
+      api.addComment(bugId, input.body, input.mentionedUserIds, input.attachmentUrls),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["comments", bugId] });
     },

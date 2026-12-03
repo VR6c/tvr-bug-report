@@ -116,10 +116,15 @@ export const api = {
   async listComments(bugId: number) {
     return request<{ data: CommentDTO[] }>(`/api/bugs/${bugId}/comments`);
   },
-  async addComment(bugId: number, body: string, mentionedUserIds: number[] = []) {
+  async addComment(
+    bugId: number,
+    body: string,
+    mentionedUserIds: number[] = [],
+    attachmentUrls: string[] = [],
+  ) {
     return request<{ comment: CommentDTO }>(`/api/bugs/${bugId}/comments`, {
       method: "POST",
-      body: JSON.stringify({ body, mentionedUserIds }),
+      body: JSON.stringify({ body, mentionedUserIds, attachmentUrls }),
     });
   },
   async deleteComment(bugId: number, commentId: number) {

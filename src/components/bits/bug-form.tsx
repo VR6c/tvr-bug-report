@@ -5,7 +5,7 @@
  * and inside a dialog (edit mode from the ticket detail view).
  */
 import { useEffect, useRef, useState } from "react";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, UPLOAD_ACCEPT, extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
 import { FilePreviewDialog } from "@/components/bits/attachment-preview";
 import { Button } from "@/components/ui/button";
 import {
@@ -598,7 +598,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                 id="bug-attachments"
                 type="file"
                 multiple
-                accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.json,.csv,.zip,.mp4,.mov,.webm"
+                accept={UPLOAD_ACCEPT}
                 disabled={uploading}
                 onChange={(e) => {
                   void handleFiles(e.target.files);
