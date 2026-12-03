@@ -15,10 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BITS — Bug & Issue Tracking System",
+  title: "tvr-bug-report — Bug & Issue Tracking System",
   description:
     "Role-based bug and issue tracking for Cambodia / Laos teams. Log defects, triage, root-cause analysis, QA verification. All timestamps in ICT (UTC+7).",
-  keywords: ["BITS", "bug tracking", "issue tracking", "QA", "triage", "Cambodia", "Laos"],
+  keywords: ["tvr-bug-report", "bug tracking", "issue tracking", "QA", "triage", "Cambodia", "Laos"],
 };
 
 export const viewport: Viewport = {

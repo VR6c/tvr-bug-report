@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLogin } from "@/lib/queries";
 import { ApiError } from "@/lib/api-client";
-import { Bug, LogIn } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { toast } from "sonner";
 
 const DEMO_ACCOUNTS = [
@@ -58,10 +58,9 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
       {/* Brand panel — desktop only */}
       <aside className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-md bg-primary-foreground/15">
-            <Bug className="size-5" aria-hidden />
-          </span>
-          <span className="text-lg font-semibold tracking-tight">BITS</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/bug.png" alt="" className="size-10 rounded-md" />
+          <span className="text-lg font-semibold tracking-tight">tvr-bug-report</span>
         </div>
         <div className="max-w-md space-y-4">
           <h2 className="text-3xl font-semibold leading-tight tracking-tight text-balance">
@@ -80,11 +79,10 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
       <main className="flex items-start justify-center px-4 py-8 sm:items-center sm:px-6 sm:py-12">
         <div className="w-full max-w-md space-y-6">
           <div className="flex items-center gap-3 lg:hidden">
-            <span className="flex size-10 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Bug className="size-5" aria-hidden />
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bug.png" alt="" className="size-10 rounded-md" />
             <div className="leading-tight">
-              <p className="text-lg font-semibold tracking-tight">BITS</p>
+              <p className="text-lg font-semibold tracking-tight">tvr-bug-report</p>
               <p className="text-xs text-muted-foreground">Bug &amp; Issue Tracking System</p>
             </div>
           </div>
@@ -92,7 +90,7 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
             <p className="text-sm text-muted-foreground">
-              Use your BITS account to continue.
+              Use your tvr-bug-report account to continue.
             </p>
           </div>
 

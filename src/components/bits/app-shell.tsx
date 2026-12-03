@@ -31,7 +31,6 @@ import type { SessionUser } from "@/lib/types";
 import type { ViewKey } from "@/store/ui";
 import { useUiStore } from "@/store/ui";
 import {
-  Bug,
   FilePlus2,
   Inbox,
   Layers,
@@ -149,11 +148,10 @@ export function AppShell({ user }: { user: SessionUser }) {
         <div className="mx-auto flex h-14 w-full max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-6">
           {/* Brand */}
           <div className="flex shrink-0 items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Bug className="size-4" aria-hidden />
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bug.png" alt="" className="size-8 rounded-md" />
             <div className="leading-tight">
-              <p className="text-sm font-semibold tracking-tight">BITS</p>
+              <p className="text-sm font-semibold tracking-tight">tvr-bug-report</p>
               <p className="hidden text-[11px] text-muted-foreground xl:block">
                 Bug &amp; Issue Tracking
               </p>
@@ -258,7 +256,7 @@ export function AppShell({ user }: { user: SessionUser }) {
 
       <footer className="hidden border-t bg-background px-4 py-3 text-xs text-muted-foreground md:block">
         <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4">
-          <span>BITS v1.2 — Bug &amp; Issue Tracking System</span>
+          <span>tvr-bug-report v1.2 — Bug &amp; Issue Tracking System</span>
           <span>Made By TVR Agent</span>
         </div>
       </footer>

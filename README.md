@@ -1,4 +1,4 @@
-# BITS — Bug & Issue Tracking System
+# tvr-bug-report — Bug & Issue Tracking System
 
 Role-based bug and issue tracking application designed for Cambodia / Laos engineering and QA teams. All timestamps are stored in UTC and displayed/exported in **ICT (UTC+7)** (`Asia/Phnom_Penh`).
 
