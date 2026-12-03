@@ -58,7 +58,6 @@ import {
   TRIAGE_CLASSIFICATIONS,
   TRIAGE_LABELS,
   WORKFLOW_LABELS,
-  type AuditLogDTO,
   type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
@@ -129,36 +128,6 @@ function EditableTextarea({
   );
 }
 
-function AuditRow({ log }: { log: AuditLogDTO }) {
-  return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
-      <span className="font-medium">{log.changedByUser.fullName}</span>
-      <RoleBadge role={log.changedByUser.role} className="text-[10px]" />
-      <span className="text-muted-foreground">changed</span>
-      <span className="font-medium">{log.fieldName}</span>
-      <span className="text-muted-foreground">from</span>
-      {log.oldValue == null ? (
-        <del className="text-muted-foreground">empty</del>
-      ) : (
-        <span className="max-w-[200px] truncate" title={log.oldValue}>
-          {log.oldValue}
-        </span>
-      )}
-      <span className="text-muted-foreground">to</span>
-      {log.newValue == null ? (
-        <del className="text-muted-foreground">empty</del>
-      ) : (
-        <span className="max-w-[200px] truncate" title={log.newValue}>
-          {log.newValue}
-        </span>
-      )}
-      <span className="ml-auto font-mono text-xs text-muted-foreground">
-        {formatICTSeconds(log.changedAt)}
-      </span>
-    </li>
-  );
-}
-
 export function BugDetailDialog() {
   const selectedBugId = useUiStore((s) => s.selectedBugId);
   const setSelectedBugId = useUiStore((s) => s.setSelectedBugId);
@@ -171,7 +140,6 @@ export function BugDetailDialog() {
   const deleteBug = useDeleteBug();
 
   const bug = bugQuery.data?.bug ?? null;
-  const auditLogs = bugQuery.data?.auditLogs ?? [];
   const isClosed = bug?.workflowStatus === "CLOSED";
 
   const [editOpen, setEditOpen] = useState(false);
@@ -546,26 +514,6 @@ export function BugDetailDialog() {
 
             {/* 4 — Comments */}
             <CommentsCard bugId={bug.id} user={user} />
-
-            {/* 5 — Activity */}
-            <Card className="gap-3 p-4">
-              <CardHeader className="px-0">
-                <CardTitle className="text-sm">Activity (audit trail)</CardTitle>
-              </CardHeader>
-              <CardContent className="px-0">
-                {auditLogs.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No changes recorded yet
-                  </p>
-                ) : (
-                  <ul className="divide-y">
-                    {auditLogs.map((log) => (
-                      <AuditRow key={log.id} log={log} />
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
 
             {/* Delete (ADMIN) */}
             {user && canDeleteBug(user) && (
