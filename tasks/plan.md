@@ -36,3 +36,41 @@ See `tasks/todo.md`.
 - Notify only reporter + assignee (proposed), or also everyone who previously commented?
 - Should comment authors be able to edit, or is delete-only enough for v1?
 - Should comment creation also appear in the audit trail?
+
+---
+
+# Extension: @mentions in comments
+
+## Overview
+Typing `@` in the Comments box opens a picker of active users; choosing one inserts `@Full Name`. Mentioned users get a `MENTION` notification (bell + realtime toast) even if they are not the reporter/assignee, and the mention is highlighted when the comment is rendered. Today `@asda` is just plain text: nothing is detected, resolved, or notified.
+
+## Findings
+- `User` has `fullName` (with spaces, not unique) and `email` (unique) but **no username/handle**, so `@asda` cannot be resolved to a person as-is.
+- `GET /api/users` already returns the active roster `{id, fullName, role}` to any signed-in user; `useUsers()` exists in `src/lib/queries.ts`. No new endpoint needed for the picker.
+- `POST /api/bugs/[id]/comments` already creates notifications in the same transaction via `commentRecipients()`; mentions plug into that. Realtime watches the Notification table, so toasts are free.
+- `Textarea` in `CommentsCard` is a plain controlled textarea; the picker is a new popover (check shadcn `popover`/`command` are installed).
+- `NotificationDTO.type` and the bell icon map (`notifications-bell.tsx`) must gain `MENTION`.
+
+## Architecture Decisions
+- **Mention by user id, not by parsing names.** Client sends `{ body, mentionedUserIds }`; body stays plain text containing `@Full Name`. Avoids ambiguity between users with similar names and keeps the no-markdown/XSS stance.
+- **Persist** as `mentionedUserIds Int[]` on `Comment` (additive column, default `[]`) so rendering is stable if users are renamed later. Chosen over a join table because we never query "comments mentioning X" in v1.
+- **Server validates**: ids exist, are active, max 10, and `@fullName` really appears in body (drops stale ids if the user deleted the text). Never trust the client list for notifications.
+- **Recipients** = `commentRecipients` (COMMENT) plus mentioned users (MENTION), excluding the author. A user who is both reporter and mentioned gets only the MENTION (one notification, higher signal). Pure helper `mentionRecipients()` in `src/lib/bug-rules.ts`.
+- **Rendering**: split body on `@Full Name` of the stored mentioned users and wrap in a highlighted span; everything else stays plain text (no `dangerouslySetInnerHTML`).
+- Mentioning does not grant access: all signed-in users can already see every ticket.
+
+## Task List
+See `tasks/todo.md` (Tasks 5-8).
+
+## Risks and Mitigations (mentions)
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Duplicate full names make `@Name` ambiguous in text | Med | Ids are the source of truth; picker shows role next to name; highlight uses stored ids only |
+| Client spoofs `mentionedUserIds` to spam users | Med | Server cap of 10, body-text cross-check, active-user check, never notify author |
+| `prisma db push` on shared DB | Med | Additive column with default; run on a Neon branch first, as before |
+| Picker breaks keyboard/mobile use in the dialog | Med | Arrow/Enter/Esc handling, `aria-` combobox roles, test at phone width |
+
+## Open Questions
+- Is `@Full Name` (with spaces) acceptable, or do you want short handles (`@asda`)? Handles need a unique `username` column on `User`, an admin UI field and a backfill; I recommend starting with full names.
+- Should mentioned users also be able to be notified on CLOSED tickets? (Proposed: yes, same as comments.)
+- Should email also be sent? (Proposed: no, in-app only, matching existing notifications.)
