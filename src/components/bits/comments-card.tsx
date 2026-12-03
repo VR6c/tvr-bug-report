@@ -19,11 +19,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+import { MentionTextarea, type MentionCandidate } from "@/components/bits/mention-textarea";
 import { RoleBadge } from "@/components/bits/badges";
-import { useAddComment, useComments, useDeleteComment } from "@/lib/queries";
+import { useAddComment, useComments, useDeleteComment, useUsers } from "@/lib/queries";
 import { canDeleteComment } from "@/lib/bug-rules";
 import { formatICTSeconds } from "@/lib/ict";
+import { pruneMentions, splitMentions } from "@/lib/mentions";
 import { COMMENT_MAX_LENGTH, type SessionUser } from "@/lib/types";
 import { Trash2 } from "lucide-react";
 
@@ -31,14 +32,29 @@ export function CommentsCard({ bugId, user }: { bugId: number; user: SessionUser
   const comments = useComments(bugId);
   const addComment = useAddComment(bugId);
   const deleteComment = useDeleteComment(bugId);
+  const users = useUsers();
   const [draft, setDraft] = useState("");
+  const [picked, setPicked] = useState<MentionCandidate[]>([]);
+
+  const candidates: MentionCandidate[] = (users.data?.data ?? [])
+    .filter((u) => u.id !== user?.id)
+    .map((u) => ({ id: u.id, fullName: u.fullName, role: u.role }));
 
   const items = comments.data?.data ?? [];
   const trimmed = draft.trim();
 
   function submit() {
     if (!trimmed) return;
-    addComment.mutate(trimmed, { onSuccess: () => setDraft("") });
+    const mentionedUserIds = pruneMentions(trimmed, picked).map((u) => u.id);
+    addComment.mutate(
+      { body: trimmed, mentionedUserIds },
+      {
+        onSuccess: () => {
+          setDraft("");
+          setPicked([]);
+        },
+      },
+    );
   }
 
   return (
@@ -94,7 +110,20 @@ export function CommentsCard({ bugId, user }: { bugId: number; user: SessionUser
                     </AlertDialog>
                   )}
                 </div>
-                <p className="whitespace-pre-line break-words">{c.body}</p>
+                <p className="whitespace-pre-line break-words">
+                  {splitMentions(c.body, c.mentions).map((seg, i) =>
+                    seg.mention ? (
+                      <span
+                        key={i}
+                        className="rounded bg-info-soft px-1 font-medium text-info-soft-foreground"
+                      >
+                        {seg.text}
+                      </span>
+                    ) : (
+                      seg.text
+                    ),
+                  )}
+                </p>
               </li>
             ))}
           </ul>
@@ -102,12 +131,17 @@ export function CommentsCard({ bugId, user }: { bugId: number; user: SessionUser
 
         {user && (
           <div className="space-y-2">
-            <Textarea
+            <MentionTextarea
               rows={3}
               value={draft}
+              picked={picked}
+              candidates={candidates}
               maxLength={COMMENT_MAX_LENGTH}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Write a comment…"
+              onChange={(value, nextPicked) => {
+                setDraft(value);
+                setPicked(nextPicked);
+              }}
+              placeholder="Write a comment… type @ to mention someone"
               aria-label="Comment"
               disabled={addComment.isPending}
             />
