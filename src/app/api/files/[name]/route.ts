@@ -7,10 +7,14 @@
  */
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { UPLOAD_CONTENT_TYPES, extensionOf, isInlineExtension } from "@/lib/attachments";
+import { UPLOAD_CONTENT_TYPES, extensionOf, isInlineExtension, isVideoExtension } from "@/lib/attachments";
 import { FilesError, getUploadsStorage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
+
+// Vercel caps a function response body at 4.5 MB, so ranges are served in
+// chunks below that; browsers just follow up with the next Range request.
+const MAX_RANGE_BYTES = 4 * 1024 * 1024;
 
 export async function GET(request: Request, { params }: { params: Promise<{ name: string }> }) {
   try {
@@ -40,7 +44,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ name
         "Content-Type": contentType,
         "Content-Disposition": inline ? "inline" : `attachment; filename="${name}"`,
         "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Security-Policy": isVideoExtension(ext)
+          ? "default-src 'none'; media-src 'self'; sandbox"
+          : "default-src 'none'; sandbox",
         "Cache-Control": "private, max-age=3600",
         "Accept-Ranges": "bytes",
     };
@@ -49,8 +55,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ name
     if (range && (range[1] || range[2])) {
       const total = body.byteLength;
       const start = range[1] ? Number(range[1]) : Math.max(total - Number(range[2]), 0);
-      const end = range[1] && range[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
-      if (start >= total || start > end) {
+      const requestedEnd = range[1] && range[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
+      const end = Math.min(requestedEnd, start + MAX_RANGE_BYTES - 1);
+      if (start >= total || start > requestedEnd) {
         return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${total}` } });
       }
       return new Response(body.slice(start, end + 1), {
