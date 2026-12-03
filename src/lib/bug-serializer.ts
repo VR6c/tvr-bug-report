@@ -8,6 +8,7 @@ import { isSafeAttachmentUrl } from "./attachments";
 import type {
   AuditLogDTO,
   BugReportDTO,
+  CommentDTO,
   NotificationDTO,
   Role,
   TriageClassification,
@@ -104,6 +105,23 @@ export function serializeAuditLog(log: AuditLogWithRelations): AuditLogDTO {
       id: log.user.id,
       fullName: log.user.fullName,
       role: log.user.role as Role,
+    },
+  };
+}
+
+/** Comment row including its author. */
+export type CommentWithAuthor = Prisma.CommentGetPayload<{ include: { author: true } }>;
+
+export function serializeComment(comment: CommentWithAuthor): CommentDTO {
+  return {
+    id: comment.id,
+    bugReportId: comment.bugReportId,
+    body: comment.body,
+    createdAt: comment.createdAt.toISOString(),
+    author: {
+      id: comment.author.id,
+      fullName: comment.author.fullName,
+      role: comment.author.role as Role,
     },
   };
 }

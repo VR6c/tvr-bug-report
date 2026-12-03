@@ -40,6 +40,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { AttachmentPreview } from "@/components/bits/attachment-preview";
 import { RoleBadge, StatusBadge, TriageBadge } from "@/components/bits/badges";
 import { BugForm } from "@/components/bits/bug-form";
+import { CommentsCard } from "@/components/bits/comments-card";
 import {
   canAssign,
   canDeleteBug,
@@ -552,7 +553,10 @@ export function BugDetailDialog() {
               </CardContent>
             </Card>
 
-            {/* 4 — Activity */}
+            {/* 4 — Comments */}
+            <CommentsCard bugId={bug.id} user={user} />
+
+            {/* 5 — Activity */}
             <Card className="gap-3 p-4">
               <CardHeader className="px-0">
                 <CardTitle className="text-sm">Activity (audit trail)</CardTitle>

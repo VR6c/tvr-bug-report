@@ -79,3 +79,22 @@ export function isTransitionAllowed(
   if (triage === "BY_DESIGN") return true;
   return ALLOWED_STATUS_TRANSITIONS[current].includes(next);
 }
+
+/** Reporter and assignee are told about a new comment, except the author, without duplicates. */
+export function commentRecipients(
+  bug: { reporterId: number; assigneeId: number | null },
+  authorId: number,
+): number[] {
+  const ids = new Set<number>([bug.reporterId]);
+  if (bug.assigneeId !== null) ids.add(bug.assigneeId);
+  ids.delete(authorId);
+  return [...ids];
+}
+
+/** Authors may delete their own comments; ADMIN may delete any. */
+export function canDeleteComment(
+  user: { id: number; role: Role },
+  comment: { authorId: number },
+): boolean {
+  return user.role === "ADMIN" || comment.authorId === user.id;
+}

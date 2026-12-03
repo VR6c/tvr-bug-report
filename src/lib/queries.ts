@@ -93,6 +93,37 @@ export function useBug(id: number | null) {
   });
 }
 
+export function useComments(bugId: number | null) {
+  return useQuery({
+    queryKey: ["comments", bugId],
+    queryFn: () => api.listComments(bugId as number),
+    enabled: bugId != null,
+    refetchInterval: 15000,
+  });
+}
+
+export function useAddComment(bugId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => api.addComment(bugId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["comments", bugId] });
+    },
+    onError: toastError,
+  });
+}
+
+export function useDeleteComment(bugId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (commentId: number) => api.deleteComment(bugId, commentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["comments", bugId] });
+    },
+    onError: toastError,
+  });
+}
+
 export function useCreateBug() {
   const queryClient = useQueryClient();
   return useMutation({
