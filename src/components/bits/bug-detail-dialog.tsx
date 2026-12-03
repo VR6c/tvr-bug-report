@@ -342,7 +342,7 @@ export function BugDetailDialog() {
                     {bug.attachmentUrls.length === 0 ? (
                       <span className="text-muted-foreground">No attachments</span>
                     ) : (
-                      <span className="flex flex-col gap-2">
+                      <span className="flex flex-wrap items-start gap-2">
                         {bug.attachmentUrls.map((url) => (
                           <AttachmentPreview key={url} url={url} />
                         ))}
