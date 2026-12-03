@@ -1,13 +1,13 @@
 /**
  * GET  /api/bugs/[id]/comments — the ticket's comments, oldest first.
  * POST /api/bugs/[id]/comments — add a comment (any signed-in user) and
- *                                notify the reporter and assignee.
+ *                                notify the reporter, assignee and @mentioned users.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { badRequest, notFound, requireUser } from "@/lib/auth";
-import { commentRecipients } from "@/lib/bug-rules";
+import { commentNotificationTargets, MAX_MENTIONS, validMentionIds } from "@/lib/bug-rules";
 import { serializeComment } from "@/lib/bug-serializer";
 import { COMMENT_MAX_LENGTH } from "@/lib/types";
 import { parseId } from "@/lib/utils";
@@ -20,6 +20,8 @@ const commentSchema = z.object({
     .trim()
     .min(1, "Comment cannot be empty")
     .max(COMMENT_MAX_LENGTH, `Comment must be at most ${COMMENT_MAX_LENGTH} characters`),
+  // Ids picked in the @ picker; the server re-checks them against the body.
+  mentionedUserIds: z.array(z.number().int().positive()).max(50).default([]),
 });
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -39,7 +41,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       take: 500,
       include: { author: true },
     });
-    return NextResponse.json({ data: comments.map(serializeComment) });
+    const mentionIds = [...new Set(comments.flatMap((c) => c.mentionedUserIds))];
+    const mentioned =
+      mentionIds.length > 0
+        ? await db.user.findMany({
+            where: { id: { in: mentionIds } },
+            select: { id: true, fullName: true },
+          })
+        : [];
+    const usersById = new Map(mentioned.map((u) => [u.id, u]));
+    return NextResponse.json({ data: comments.map((c) => serializeComment(c, usersById)) });
   } catch (error) {
     console.error("GET /api/bugs/[id]/comments failed:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -72,27 +83,48 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (!bug) return notFound("Bug report not found");
 
-    const message = `${user.fullName} commented on ticket #${bugId}: "${parsed.data.body.slice(0, 80)}"`;
+    const { body, mentionedUserIds } = parsed.data;
+    const candidates =
+      mentionedUserIds.length > 0
+        ? await db.user.findMany({
+            where: { id: { in: mentionedUserIds }, isActive: true },
+            select: { id: true, fullName: true },
+          })
+        : [];
+    const mentionIds = validMentionIds(body, mentionedUserIds, candidates, user.id).slice(
+      0,
+      MAX_MENTIONS,
+    );
+    const targets = commentNotificationTargets(bug, user.id, mentionIds);
+
+    const excerpt = body.slice(0, 80);
     const comment = await db.$transaction(async (tx) => {
       const row = await tx.comment.create({
-        data: { bugReportId: bugId, authorId: user.id, body: parsed.data.body },
+        data: { bugReportId: bugId, authorId: user.id, body, mentionedUserIds: mentionIds },
         include: { author: true },
       });
-      const recipients = commentRecipients(bug, user.id);
-      if (recipients.length > 0) {
-        await tx.notification.createMany({
-          data: recipients.map((userId) => ({
-            userId,
-            bugReportId: bugId,
-            type: "COMMENT",
-            message,
-          })),
-        });
+      const notifications = [
+        ...targets.comment.map((userId) => ({
+          userId,
+          bugReportId: bugId,
+          type: "COMMENT",
+          message: `${user.fullName} commented on ticket #${bugId}: "${excerpt}"`,
+        })),
+        ...targets.mention.map((userId) => ({
+          userId,
+          bugReportId: bugId,
+          type: "MENTION",
+          message: `${user.fullName} mentioned you on ticket #${bugId}: "${excerpt}"`,
+        })),
+      ];
+      if (notifications.length > 0) {
+        await tx.notification.createMany({ data: notifications });
       }
       return row;
     });
 
-    return NextResponse.json({ comment: serializeComment(comment) }, { status: 201 });
+    const usersById = new Map(candidates.map((u) => [u.id, u]));
+    return NextResponse.json({ comment: serializeComment(comment, usersById) }, { status: 201 });
   } catch (error) {
     console.error("POST /api/bugs/[id]/comments failed:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

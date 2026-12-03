@@ -112,7 +112,10 @@ export function serializeAuditLog(log: AuditLogWithRelations): AuditLogDTO {
 /** Comment row including its author. */
 export type CommentWithAuthor = Prisma.CommentGetPayload<{ include: { author: true } }>;
 
-export function serializeComment(comment: CommentWithAuthor): CommentDTO {
+export function serializeComment(
+  comment: CommentWithAuthor,
+  usersById: Map<number, { id: number; fullName: string }> = new Map(),
+): CommentDTO {
   return {
     id: comment.id,
     bugReportId: comment.bugReportId,
@@ -123,6 +126,10 @@ export function serializeComment(comment: CommentWithAuthor): CommentDTO {
       fullName: comment.author.fullName,
       role: comment.author.role as Role,
     },
+    mentions: comment.mentionedUserIds.flatMap((id) => {
+      const user = usersById.get(id);
+      return user ? [{ id: user.id, fullName: user.fullName }] : [];
+    }),
   };
 }
 

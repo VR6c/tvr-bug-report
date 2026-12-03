@@ -146,13 +146,14 @@ export interface CommentDTO {
   body: string;
   createdAt: string;
   author: { id: number; fullName: string; role: Role };
+  mentions: { id: number; fullName: string }[];
 }
 
 export interface NotificationDTO {
   id: number;
   bugReportId: number;
   message: string;
-  type: "NEED_INFO" | "READY_FOR_QA" | "ASSIGNED" | "COMMENT";
+  type: "NEED_INFO" | "READY_FOR_QA" | "ASSIGNED" | "COMMENT" | "MENTION";
   isRead: boolean;
   createdAt: string;
 }
