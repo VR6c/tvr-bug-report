@@ -135,7 +135,7 @@ function FeatureCard({
         <DotStat label="bugs" count={stats.confirmedBugs} dotClass="bg-destructive" />
         <DotStat label="in progress" count={stats.inProgress} dotClass="bg-warn-soft-foreground" />
         <DotStat label="ready for QA" count={stats.readyForQa} dotClass="bg-success-soft-foreground" />
-        <DotStat label="closed" count={stats.closed} dotClass="bg-muted-foreground" />
+        <DotStat label="done production" count={stats.doneProduction} dotClass="bg-muted-foreground" />
       </div>
 
       <p className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
@@ -364,11 +364,11 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
           onToggle={() => toggleStatus("READY_FOR_QA")}
         />
         <StatChip
-          label={WORKFLOW_LABELS.CLOSED}
-          count={stats.closed}
-          active={status === "CLOSED"}
-          activeClass={STATUS_STYLES.CLOSED}
-          onToggle={() => toggleStatus("CLOSED")}
+          label={WORKFLOW_LABELS.DONE_PRODUCTION}
+          count={stats.doneProduction}
+          active={status === "DONE_PRODUCTION"}
+          activeClass={STATUS_STYLES.DONE_PRODUCTION}
+          onToggle={() => toggleStatus("DONE_PRODUCTION")}
         />
       </div>
 

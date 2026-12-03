@@ -134,16 +134,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (bug.reporterId !== user.id) {
         return forbidden("You can only edit your own bug reports");
       }
-      if (bug.workflowStatus === "CLOSED") {
-        return badRequest("Closed tickets are read-only", 422);
+      if (bug.workflowStatus === "DONE_PRODUCTION") {
+        return badRequest("Done Production tickets are read-only", 422);
       }
     }
     if (
       user.role === "PRODUCT_QA" &&
-      bug.workflowStatus === "CLOSED" &&
+      bug.workflowStatus === "DONE_PRODUCTION" &&
       presentFields.some((f) => (REPORTER_FIELDS as readonly string[]).includes(f))
     ) {
-      return badRequest("Closed tickets are read-only", 422);
+      return badRequest("Done Production tickets are read-only", 422);
     }
     for (const field of presentFields) {
       if (!allowed.has(field)) {

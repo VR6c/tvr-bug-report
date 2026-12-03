@@ -12,6 +12,7 @@ import {
   MessageCircle,
   AtSign,
   MessageCircleQuestion,
+  Reply,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const TYPE_ICONS: Record<NotificationDTO["type"], { Icon: LucideIcon; className:
   ASSIGNED: { Icon: UserPlus, className: "text-warn-soft-foreground" },
   COMMENT: { Icon: MessageCircle, className: "text-muted-foreground" },
   MENTION: { Icon: AtSign, className: "text-info-soft-foreground" },
+  REPLY: { Icon: Reply, className: "text-info-soft-foreground" },
 };
 
 function NotificationItem({

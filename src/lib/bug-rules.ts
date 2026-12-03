@@ -65,7 +65,7 @@ export function resolveRequestedStatus(
   triage: TriageClassification | undefined,
   workflowStatus: WorkflowStatus | undefined,
 ): WorkflowStatus | undefined {
-  if (triage === "BY_DESIGN") return "CLOSED";
+  if (triage === "BY_DESIGN") return "DONE_PRODUCTION";
   return workflowStatus;
 }
 
@@ -128,17 +128,25 @@ export function validMentionIds(
 
 /**
  * Who gets which notification for a new comment. Mentioned users get MENTION only,
- * so a reporter/assignee who is also mentioned is not notified twice.
+ * so a reporter/assignee who is also mentioned is not notified twice. The author of the
+ * comment being replied to gets REPLY only, which wins over COMMENT and MENTION.
  */
 export function commentNotificationTargets(
   bug: { reporterId: number; assigneeId: number | null },
   authorId: number,
   mentionedIds: number[],
-): { comment: number[]; mention: number[] } {
-  const mention = mentionedIds.filter((id) => id !== authorId);
+  replyToAuthorId: number | null = null,
+): { comment: number[]; mention: number[]; reply: number[] } {
+  const reply = replyToAuthorId !== null && replyToAuthorId !== authorId ? [replyToAuthorId] : [];
+  const replied = new Set(reply);
+  const mention = [...new Set(mentionedIds.filter((id) => id !== authorId))].filter(
+    (id) => !replied.has(id),
+  );
   const mentioned = new Set(mention);
-  const comment = commentRecipients(bug, authorId).filter((id) => !mentioned.has(id));
-  return { comment, mention: [...new Set(mention)] };
+  const comment = commentRecipients(bug, authorId).filter(
+    (id) => !mentioned.has(id) && !replied.has(id),
+  );
+  return { comment, mention, reply };
 }
 
 /** Authors may delete their own comments; ADMIN may delete any. */

@@ -46,11 +46,13 @@ export function TriageBadge({
 }
 
 export const STATUS_STYLES: Record<WorkflowStatus, string> = {
-  NEW: SOFT.neutral,
-  TRIAGED: SOFT.info,
+  BLOCK: SOFT.danger,
+  FEEDBACK: SOFT.neutral,
   IN_PROGRESS: SOFT.warn,
-  READY_FOR_QA: SOFT.success,
-  CLOSED: "bg-muted text-muted-foreground border-border",
+  READY_FOR_QA: SOFT.info,
+  DONE_DEVELOPMENT: SOFT.success,
+  DONE_UAT: SOFT.success,
+  DONE_PRODUCTION: "bg-muted text-muted-foreground border-border",
 };
 
 export function StatusBadge({

@@ -11,7 +11,7 @@ import { badRequest, requireRole, requireUser, serverError } from "@/lib/auth";
 import { serializeBug } from "@/lib/bug-serializer";
 import { normalizeNullableText } from "@/lib/utils";
 import { ictDayEndUtc, ictDayStartUtc } from "@/lib/ict";
-import { ALLOWED_STATUS_TRANSITIONS, TRIAGE_CLASSIFICATIONS, WORKFLOW_STATUSES } from "@/lib/types";
+import { INITIAL_WORKFLOW_STATUS, TRIAGE_CLASSIFICATIONS, WORKFLOW_STATUSES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -197,7 +197,7 @@ export async function POST(request: Request) {
 
     // Status and assignee are QA-only, same as on PATCH.
     const canSetTriageFields = ctx.user.role === "PRODUCT_QA" || ctx.user.role === "ADMIN";
-    const wantsStatus = body.workflowStatus !== undefined && body.workflowStatus !== "NEW";
+    const wantsStatus = body.workflowStatus !== undefined && body.workflowStatus !== INITIAL_WORKFLOW_STATUS;
     const wantsAssignee = body.assigneeId !== undefined && body.assigneeId !== null;
     if ((wantsStatus || wantsAssignee) && !canSetTriageFields) {
       return NextResponse.json(
@@ -205,12 +205,8 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-    if (
-      wantsStatus &&
-      ctx.user.role !== "ADMIN" &&
-      !ALLOWED_STATUS_TRANSITIONS.NEW.includes(body.workflowStatus!)
-    ) {
-      return badRequest("A new ticket can only start as New, Triaged or In Progress");
+    if (wantsStatus && ctx.user.role !== "ADMIN" && body.workflowStatus === "DONE_PRODUCTION") {
+      return badRequest("A new ticket cannot start as Done Production");
     }
     if (wantsAssignee) {
       const assigneeUser = await db.user.findUnique({ where: { id: body.assigneeId! } });
@@ -231,7 +227,7 @@ export async function POST(request: Request) {
         deviceOsInfo: normalizeNullableText(body.deviceOsInfo) ?? null,
         attachmentUrls: JSON.stringify(body.attachmentUrls),
         occurredAt,
-        // triageClassification defaults to PENDING, workflowStatus to NEW.
+        // triageClassification defaults to PENDING, workflowStatus to FEEDBACK.
         ...(wantsStatus ? { workflowStatus: body.workflowStatus } : {}),
         ...(wantsAssignee ? { assigneeId: body.assigneeId! } : {}),
         reporterId: ctx.user.id,

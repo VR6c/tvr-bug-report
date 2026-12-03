@@ -39,11 +39,13 @@ export async function GET() {
         confirmedBugs: 0,
         byDesign: 0,
         needInfo: 0,
-        newCount: 0,
-        triaged: 0,
+        block: 0,
+        feedback: 0,
         inProgress: 0,
         readyForQa: 0,
-        closed: 0,
+        doneDevelopment: 0,
+        doneUat: 0,
+        doneProduction: 0,
       };
 
       for (const row of byTriage) {
@@ -70,11 +72,11 @@ export async function GET() {
         if (row.featureId !== feature.id) continue;
         const count = row._count._all;
         switch (row.workflowStatus) {
-          case "NEW":
-            stats.newCount += count;
+          case "BLOCK":
+            stats.block += count;
             break;
-          case "TRIAGED":
-            stats.triaged += count;
+          case "FEEDBACK":
+            stats.feedback += count;
             break;
           case "IN_PROGRESS":
             stats.inProgress += count;
@@ -82,13 +84,19 @@ export async function GET() {
           case "READY_FOR_QA":
             stats.readyForQa += count;
             break;
-          case "CLOSED":
-            stats.closed += count;
+          case "DONE_DEVELOPMENT":
+            stats.doneDevelopment += count;
+            break;
+          case "DONE_UAT":
+            stats.doneUat += count;
+            break;
+          case "DONE_PRODUCTION":
+            stats.doneProduction += count;
             break;
         }
       }
 
-      stats.open = stats.total - stats.closed;
+      stats.open = stats.total - stats.doneProduction;
       return stats;
     });
 

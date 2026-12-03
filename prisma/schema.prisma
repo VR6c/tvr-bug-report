@@ -59,8 +59,8 @@ model BugReport {
   // JSON string array of file URLs (e.g. '["/api/files/xxx.png"]')
   attachmentUrls       String   @default("[]")
   occurredAt           DateTime // displayed / exported in ICT (UTC+7)
-  // ENUM: NEW | TRIAGED | IN_PROGRESS | READY_FOR_QA | CLOSED (default NEW)
-  workflowStatus       String   @default("NEW")
+  // ENUM: BLOCK | FEEDBACK | IN_PROGRESS | READY_FOR_QA | DONE_DEVELOPMENT | DONE_UAT | DONE_PRODUCTION (default FEEDBACK)
+  workflowStatus       String   @default("FEEDBACK")
   reporterId           Int
   reporter             User     @relation("Reporter", fields: [reporterId], references: [id])
   assigneeId           Int?
@@ -99,9 +99,14 @@ model Comment {
   mentionedUserIds Int[]  @default([])
   // JSON string array of uploaded file URLs (same shape as BugReport.attachmentUrls)
   attachmentUrls   String @default("[]")
+  // Set on replies; points at the top-level comment (threads are one level deep)
+  parentId    Int?
+  parent      Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Comment[] @relation("CommentReplies")
   createdAt   DateTime  @default(now())
 
   @@index([bugReportId])
+  @@index([parentId])
 }
 
 // In-app notifications (Need info / Ready for QA / Assigned / Comment alerts)
@@ -111,7 +116,7 @@ model Notification {
   user        User     @relation(fields: [userId], references: [id])
   bugReportId Int
   message     String
-  // NEED_INFO | READY_FOR_QA | ASSIGNED | COMMENT | MENTION
+  // NEED_INFO | READY_FOR_QA | ASSIGNED | COMMENT | MENTION | REPLY
   type        String
   isRead      Boolean  @default(false)
   createdAt   DateTime @default(now())

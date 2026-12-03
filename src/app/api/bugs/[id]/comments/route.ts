@@ -1,7 +1,8 @@
 /**
  * GET  /api/bugs/[id]/comments — the ticket's comments, oldest first.
  * POST /api/bugs/[id]/comments — add a comment (any signed-in user) and
- *                                notify the reporter, assignee and @mentioned users.
+ *                                notify the reporter, assignee, @mentioned users and the replied-to author.
+ *                                Pass parentId to reply; replies to a reply attach to the top-level comment.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -27,6 +28,7 @@ const commentSchema = z
     mentionedUserIds: z.array(z.number().int().positive()).max(50).default([]),
     // URLs returned by POST /api/upload; the schema only accepts that exact shape.
     attachmentUrls: commentAttachmentUrlsSchema.default([]),
+    parentId: z.number().int().positive().optional(),
   })
   .refine((c) => hasCommentContent(c.body, c.attachmentUrls), {
     message: "Comment cannot be empty",
@@ -91,6 +93,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (!bug) return notFound("Bug report not found");
 
+    let parentId: number | null = null;
+    let parentAuthorId: number | null = null;
+    if (parsed.data.parentId !== undefined) {
+      const parent = await db.comment.findUnique({
+        where: { id: parsed.data.parentId },
+        select: { id: true, bugReportId: true, parentId: true, authorId: true },
+      });
+      if (!parent || parent.bugReportId !== bugId) return notFound("Comment not found");
+      parentId = parent.parentId ?? parent.id;
+      parentAuthorId = parent.authorId;
+    }
+
     const { body, mentionedUserIds } = parsed.data;
     const attachmentUrls = [...new Set(parsed.data.attachmentUrls)];
     const candidates =
@@ -104,13 +118,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       0,
       MAX_MENTIONS,
     );
-    const targets = commentNotificationTargets(bug, user.id, mentionIds);
+    const targets = commentNotificationTargets(bug, user.id, mentionIds, parentAuthorId);
 
     const excerpt = body.slice(0, 80);
     const comment = await db.$transaction(async (tx) => {
       const row = await tx.comment.create({
         data: {
           bugReportId: bugId,
+          parentId,
           authorId: user.id,
           body,
           mentionedUserIds: mentionIds,
@@ -126,6 +141,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           message: body
             ? `${user.fullName} commented on ticket #${bugId}: "${excerpt}"`
             : `${user.fullName} attached ${attachmentUrls.length} file(s) to ticket #${bugId}`,
+        })),
+        ...targets.reply.map((userId) => ({
+          userId,
+          bugReportId: bugId,
+          type: "REPLY",
+          message: body
+            ? `${user.fullName} replied to your comment on ticket #${bugId}: "${excerpt}"`
+            : `${user.fullName} replied to your comment on ticket #${bugId} with ${attachmentUrls.length} file(s)`,
         })),
         ...targets.mention.map((userId) => ({
           userId,

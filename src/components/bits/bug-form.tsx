@@ -31,7 +31,8 @@ import { canAssign } from "@/components/bits/permissions";
 import { api } from "@/lib/api-client";
 import { formatICT, ictWallClockToUtc, nowIctWallClock } from "@/lib/ict";
 import {
-  ALLOWED_STATUS_TRANSITIONS,
+  FINAL_WORKFLOW_STATUS,
+  INITIAL_WORKFLOW_STATUS,
   PORTALS,
   ROLE_LABELS,
   WORKFLOW_LABELS,
@@ -112,12 +113,12 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
   // Create mode only: QA / Admin may set status and assignee up front.
   const showTriageFields = mode === "create" && canAssign(me.data?.user);
   const users = useUsers({ enabled: showTriageFields });
-  const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>("NEW");
+  const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>(INITIAL_WORKFLOW_STATUS);
   const [assigneeId, setAssigneeId] = useState("none");
   const statusOptions: WorkflowStatus[] =
     me.data?.user.role === "ADMIN"
       ? [...WORKFLOW_STATUSES]
-      : ["NEW", ...ALLOWED_STATUS_TRANSITIONS.NEW];
+      : WORKFLOW_STATUSES.filter((s) => s !== FINAL_WORKFLOW_STATUS);
   const createBug = useCreateBug();
   const patchBug = usePatchBug();
 
@@ -166,7 +167,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
     setAppVersion("");
     setDeviceOsInfo("");
     setOccurredAt(nowIctWallClock());
-    setWorkflowStatus("NEW");
+    setWorkflowStatus(INITIAL_WORKFLOW_STATUS);
     setAssigneeId("none");
     setAttachments([]);
     Object.values(localFiles).forEach((l) => URL.revokeObjectURL(l.objectUrl));
@@ -265,7 +266,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
           deviceOsInfo: trimmed(deviceOsInfo) ?? undefined,
           occurredAt: occurredIso,
           attachmentUrls: attachments.length > 0 ? attachments : undefined,
-          ...(showTriageFields && workflowStatus !== "NEW" ? { workflowStatus } : {}),
+          ...(showTriageFields && workflowStatus !== INITIAL_WORKFLOW_STATUS ? { workflowStatus } : {}),
           ...(showTriageFields && assigneeId !== "none" ? { assigneeId: Number(assigneeId) } : {}),
         },
         {
@@ -535,7 +536,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                   <FieldLabel
                     htmlFor="bug-status"
                     label="Status"
-                    tip="Starting workflow status. Defaults to New."
+                    tip="Starting workflow status. Defaults to Feedback."
                   />
                   <Select
                     value={workflowStatus}

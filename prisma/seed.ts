@@ -76,7 +76,7 @@ async function main() {
       issueSummary: "GPS check-in allowed while user is 500m away from office.",
       expectedBehavior: "Check-in is blocked outside the 150m geofence radius.",
       actualResult: "Check-in succeeds even when GPS reports distance > 400m.",
-      triage: "BUG", status: "TRIAGED", likelyCause: null,
+      triage: "BUG", status: "FEEDBACK", likelyCause: null,
       fixRequirement: null,
       client: "ACME Cambodia", version: "v2.4.0", device: "Android 15, Pixel 8",
       occurred: "2026-11-27 08:02", assignee: devId,
@@ -86,7 +86,7 @@ async function main() {
       issueSummary: "Payslip PDF shows overtime hours duplicated for public holidays.",
       expectedBehavior: "Holiday overtime counted once at 2x rate.",
       actualResult: "Two line items for the same holiday shift.",
-      triage: "PENDING", status: "NEW", likelyCause: null, fixRequirement: null,
+      triage: "PENDING", status: "FEEDBACK", likelyCause: null, fixRequirement: null,
       client: "Banyan Retail", version: "v2.4.1", device: "Chrome 130 / Windows 11",
       occurred: "2026-11-26 17:40", assignee: null,
     },
@@ -95,7 +95,7 @@ async function main() {
       issueSummary: "Late-minutes column is blank for users hired after the 15th.",
       expectedBehavior: "Late minutes computed from hire date onwards.",
       actualResult: "Column empty; export shows 0 for all days.",
-      triage: "NEED_INFO", status: "NEW", likelyCause: null, fixRequirement: null,
+      triage: "NEED_INFO", status: "FEEDBACK", likelyCause: null, fixRequirement: null,
       client: null, version: "v2.3.9", device: "Safari 18 / macOS Sequoia",
       occurred: "2026-11-25 10:05", assignee: null,
     },
@@ -115,7 +115,7 @@ async function main() {
       issueSummary: "Cannot select previous month when current month has payroll already run.",
       expectedBehavior: "Backfill runs for any unlocked past month.",
       actualResult: "Month picker greys out all past months.",
-      triage: "BY_DESIGN", status: "CLOSED",
+      triage: "BY_DESIGN", status: "DONE_PRODUCTION",
       likelyCause: "Working as intended: backfill is disabled once books are locked by Finance policy PAY-04.",
       fixRequirement: null,
       client: null, version: "v2.4.0", device: "Edge 131 / Windows 11",
@@ -137,7 +137,7 @@ async function main() {
       issueSummary: "Emoji rating breaks submission on Android keyboards.",
       expectedBehavior: "Rating selectable and submitted correctly.",
       actualResult: "Form refuses to submit; console shows validation error on emoji field.",
-      triage: "PENDING", status: "NEW", likelyCause: null, fixRequirement: null,
+      triage: "PENDING", status: "FEEDBACK", likelyCause: null, fixRequirement: null,
       client: null, version: "v2.4.1", device: "Android 14, Galaxy A54",
       occurred: "2026-11-30 08:55", assignee: null,
     },
@@ -170,16 +170,15 @@ async function main() {
     const logs: { fieldName: string; oldValue: string | null; newValue: string | null; changedBy: number }[] = [];
     if (s.triage !== "PENDING") {
       logs.push({ fieldName: "Triage classification", oldValue: "Pending Triage", newValue: s.triage === "BY_DESIGN" ? "By design" : s.triage === "NEED_INFO" ? "Need info" : "Bug", changedBy: qaId });
-      if (s.status === "NEW") logs.push({ fieldName: "Workflow status", oldValue: "New", newValue: "Triaged", changedBy: qaId });
     }
-    if (s.status !== "NEW") {
-      logs.push({ fieldName: "Workflow status", oldValue: "Triaged", newValue: "In Progress", changedBy: devId });
+    if (s.status !== "FEEDBACK") {
+      logs.push({ fieldName: "Workflow status", oldValue: "Feedback", newValue: "In Progress", changedBy: devId });
     }
-    if (s.status === "READY_FOR_QA" || s.status === "CLOSED") {
+    if (s.status === "READY_FOR_QA" || s.status === "DONE_PRODUCTION") {
       logs.push({ fieldName: "Workflow status", oldValue: "In Progress", newValue: "Ready for QA", changedBy: devId });
     }
-    if (s.status === "CLOSED") {
-      logs.push({ fieldName: "Workflow status", oldValue: "Ready for QA", newValue: "Closed", changedBy: qaId });
+    if (s.status === "DONE_PRODUCTION") {
+      logs.push({ fieldName: "Workflow status", oldValue: "Ready for QA", newValue: "Done Production", changedBy: qaId });
     }
     if (s.assignee) {
       logs.push({ fieldName: "Assignee", oldValue: null, newValue: createdUsers["DEVELOPER"].fullName, changedBy: qaId });

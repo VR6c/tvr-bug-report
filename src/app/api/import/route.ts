@@ -50,13 +50,22 @@ const TRIAGE_TEXT_MAP: Record<string, TriageClassification> = {
 };
 
 const WORKFLOW_TEXT_MAP: Record<string, WorkflowStatus> = {
-  "new": "NEW",
-  "triaged": "TRIAGED",
+  "block": "BLOCK",
+  "blocked": "BLOCK",
+  "feedback": "FEEDBACK",
+  "new": "FEEDBACK",
+  "triaged": "FEEDBACK",
   "in progress": "IN_PROGRESS",
   "in_progress": "IN_PROGRESS",
   "ready for qa": "READY_FOR_QA",
   "ready_for_qa": "READY_FOR_QA",
-  "closed": "CLOSED",
+  "done development": "DONE_DEVELOPMENT",
+  "done_development": "DONE_DEVELOPMENT",
+  "done uat": "DONE_UAT",
+  "done_uat": "DONE_UAT",
+  "done production": "DONE_PRODUCTION",
+  "done_production": "DONE_PRODUCTION",
+  "closed": "DONE_PRODUCTION",
 };
 
 /**
@@ -254,8 +263,8 @@ export async function POST(request: Request) {
       const workflow = parseEnumText(
         WORKFLOW_TEXT_MAP,
         cellText(row, "Workflow Status"),
-        "NEW",
-        (value) => `unrecognized workflow status '${value}' — defaulted to New`,
+        "FEEDBACK",
+        (value) => `unrecognized workflow status '${value}' — defaulted to Feedback`,
       );
       if (workflow.warning) errors.push(`Row ${row.number}: ${workflow.warning}`);
 

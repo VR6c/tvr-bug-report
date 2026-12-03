@@ -12,7 +12,7 @@ import {
   resolveRequestedStatus,
   validMentionIds,
 } from "./bug-rules.ts";
-import { ROLES, WORKFLOW_STATUSES, type WorkflowStatus } from "./types.ts";
+import { ROLES, WORKFLOW_STATUSES } from "./types.ts";
 
 test("only ADMIN may edit every field", () => {
   const all = Object.keys(FIELD_LABELS);
@@ -47,34 +47,24 @@ test("unknown roles get no fields", () => {
   assert.equal(fieldsAllowedForRole("HACKER" as never).size, 0);
 });
 
-test("status transitions follow the workflow map", () => {
-  const legal: Array<[WorkflowStatus, WorkflowStatus]> = [
-    ["NEW", "TRIAGED"],
-    ["NEW", "IN_PROGRESS"],
-    ["TRIAGED", "IN_PROGRESS"],
-    ["TRIAGED", "CLOSED"],
-    ["IN_PROGRESS", "READY_FOR_QA"],
-    ["READY_FOR_QA", "CLOSED"],
-    ["READY_FOR_QA", "IN_PROGRESS"],
-  ];
-  for (const [from, to] of legal) assert.ok(isTransitionAllowed(from, to, undefined), `${from}->${to}`);
-
+test("any status may move to any other, except out of Done Production", () => {
   for (const from of WORKFLOW_STATUSES) {
     for (const to of WORKFLOW_STATUSES) {
-      if (from === to || legal.some(([a, b]) => a === from && b === to)) continue;
-      assert.equal(isTransitionAllowed(from, to, undefined), false, `${from}->${to}`);
+      const expected = from === to || from !== "DONE_PRODUCTION";
+      assert.equal(isTransitionAllowed(from, to, undefined), expected, `${from}->${to}`);
     }
   }
 });
 
-test("closed tickets cannot reopen, except through by-design", () => {
-  assert.equal(isTransitionAllowed("CLOSED", "IN_PROGRESS", undefined), false);
-  assert.equal(isTransitionAllowed("IN_PROGRESS", "CLOSED", "BY_DESIGN"), true);
+test("Done Production tickets cannot reopen, except through by-design", () => {
+  assert.equal(isTransitionAllowed("DONE_PRODUCTION", "IN_PROGRESS", undefined), false);
+  assert.equal(isTransitionAllowed("DONE_PRODUCTION", "IN_PROGRESS", "BY_DESIGN"), true);
+  assert.equal(isTransitionAllowed("IN_PROGRESS", "DONE_PRODUCTION", "BY_DESIGN"), true);
 });
 
-test("by-design always resolves to CLOSED, overriding the requested status", () => {
-  assert.equal(resolveRequestedStatus("BY_DESIGN", "IN_PROGRESS"), "CLOSED");
-  assert.equal(resolveRequestedStatus("BUG", "TRIAGED"), "TRIAGED");
+test("by-design always resolves to DONE_PRODUCTION, overriding the requested status", () => {
+  assert.equal(resolveRequestedStatus("BY_DESIGN", "IN_PROGRESS"), "DONE_PRODUCTION");
+  assert.equal(resolveRequestedStatus("BUG", "BLOCK"), "BLOCK");
   assert.equal(resolveRequestedStatus("BUG", undefined), undefined);
 });
 
@@ -110,9 +100,24 @@ test("validMentionIds drops unknown, author, stale and duplicate ids and caps th
 
 test("mentioned users get MENTION only; author is never notified", () => {
   const bug = { reporterId: 1, assigneeId: 2 };
-  assert.deepEqual(commentNotificationTargets(bug, 3, []), { comment: [1, 2], mention: [] });
-  assert.deepEqual(commentNotificationTargets(bug, 3, [1, 4]), { comment: [2], mention: [1, 4] });
-  assert.deepEqual(commentNotificationTargets(bug, 1, [1, 4]), { comment: [2], mention: [4] });
+  assert.deepEqual(commentNotificationTargets(bug, 3, []), { comment: [1, 2], mention: [], reply: [] });
+  assert.deepEqual(commentNotificationTargets(bug, 3, [1, 4]), { comment: [2], mention: [1, 4], reply: [] });
+  assert.deepEqual(commentNotificationTargets(bug, 1, [1, 4]), { comment: [2], mention: [4], reply: [] });
+});
+
+test("a reply notifies the replied-to author once, ahead of comment and mention", () => {
+  const bug = { reporterId: 1, assigneeId: 2 };
+  assert.deepEqual(commentNotificationTargets(bug, 3, [1, 4], 1), {
+    comment: [2],
+    mention: [4],
+    reply: [1],
+  });
+  // replying to yourself notifies nobody extra
+  assert.deepEqual(commentNotificationTargets(bug, 3, [], 3), {
+    comment: [1, 2],
+    mention: [],
+    reply: [],
+  });
 });
 
 test("only the author or an admin may delete a comment", () => {

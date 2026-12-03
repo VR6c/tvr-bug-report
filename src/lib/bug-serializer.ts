@@ -120,6 +120,7 @@ export function serializeComment(
   return {
     id: comment.id,
     bugReportId: comment.bugReportId,
+    parentId: comment.parentId,
     body: comment.body,
     createdAt: comment.createdAt.toISOString(),
     author: {

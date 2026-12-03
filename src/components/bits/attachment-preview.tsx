@@ -4,8 +4,9 @@
  * BITS — inline preview for an uploaded attachment: images open in a lightbox,
  * videos play in place, everything else falls back to a file link.
  */
-import { useEffect, useState } from "react";
-import { FileText } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { FileText, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
 
@@ -15,6 +16,56 @@ export function attachmentName(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** Pulsing placeholder with a spinner, shown over media until it has loaded. */
+function LoadingOverlay() {
+  return (
+    <span aria-hidden className="absolute inset-0 flex animate-pulse items-center justify-center bg-muted">
+      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+    </span>
+  );
+}
+
+function LoadedImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  // Cached images can finish before React attaches onLoad.
+  useEffect(() => {
+    if (ref.current?.complete) setLoaded(true);
+  }, []);
+  return (
+    <span className={cn("relative block", !loaded && "min-h-24 min-w-32")}>
+      {!loaded && <LoadingOverlay />}
+      <img
+        ref={ref}
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={cn(className, "transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
+      />
+    </span>
+  );
+}
+
+function LoadedVideo({ src, name }: { src: string; name: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className={cn("relative w-full max-w-md overflow-hidden rounded-md border bg-black", !loaded && "h-40")}>
+      {!loaded && <LoadingOverlay />}
+      <video
+        src={src}
+        controls
+        preload="metadata"
+        aria-label={name}
+        onLoadedData={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={cn("max-h-56 w-full transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
+      />
+    </div>
+  );
 }
 
 export function AttachmentPreview({ url }: { url: string }) {
@@ -31,12 +82,12 @@ export function AttachmentPreview({ url }: { url: string }) {
           aria-label={`Preview ${name}`}
           className="block w-fit max-w-full overflow-hidden rounded-md border bg-muted/40"
         >
-          <img src={url} alt={name} loading="lazy" className="max-h-40 w-auto max-w-full object-contain" />
+          <LoadedImage src={url} alt={name} className="max-h-40 w-auto max-w-full object-contain" />
         </button>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent className="max-h-[92dvh] overflow-auto sm:max-w-4xl">
             <DialogTitle className="truncate text-sm">{name}</DialogTitle>
-            <img src={url} alt={name} className="mx-auto max-h-[75dvh] w-auto max-w-full object-contain" />
+            <LoadedImage src={url} alt={name} className="mx-auto max-h-[75dvh] w-auto max-w-full object-contain" />
           </DialogContent>
         </Dialog>
       </>
@@ -44,15 +95,7 @@ export function AttachmentPreview({ url }: { url: string }) {
   }
 
   if (isVideoExtension(ext)) {
-    return (
-      <video
-        src={url}
-        controls
-        preload="metadata"
-        aria-label={name}
-        className="max-h-56 w-full max-w-md rounded-md border bg-black"
-      />
-    );
+    return <LoadedVideo src={url} name={name} />;
   }
 
   return (

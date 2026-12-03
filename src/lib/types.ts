@@ -37,36 +37,48 @@ export const TRIAGE_LABELS: Record<TriageClassification, string> = {
 /* ---------------------------- Workflow statuses --------------------------- */
 
 export type WorkflowStatus =
-  | "NEW"
-  | "TRIAGED"
+  | "BLOCK"
+  | "FEEDBACK"
   | "IN_PROGRESS"
   | "READY_FOR_QA"
-  | "CLOSED";
+  | "DONE_DEVELOPMENT"
+  | "DONE_UAT"
+  | "DONE_PRODUCTION";
 
 export const WORKFLOW_STATUSES: WorkflowStatus[] = [
-  "NEW",
-  "TRIAGED",
+  "BLOCK",
+  "FEEDBACK",
   "IN_PROGRESS",
   "READY_FOR_QA",
-  "CLOSED",
+  "DONE_DEVELOPMENT",
+  "DONE_UAT",
+  "DONE_PRODUCTION",
 ];
 
+/** Status every new ticket starts in. */
+export const INITIAL_WORKFLOW_STATUS: WorkflowStatus = "FEEDBACK";
+
+/** Final status: the ticket becomes read-only (except for ADMIN). */
+export const FINAL_WORKFLOW_STATUS: WorkflowStatus = "DONE_PRODUCTION";
+
 export const WORKFLOW_LABELS: Record<WorkflowStatus, string> = {
-  NEW: "New",
-  TRIAGED: "Triaged",
+  BLOCK: "Block",
+  FEEDBACK: "Feedback",
   IN_PROGRESS: "In Progress",
   READY_FOR_QA: "Ready for QA",
-  CLOSED: "Closed",
+  DONE_DEVELOPMENT: "Done Development",
+  DONE_UAT: "Done UAT",
+  DONE_PRODUCTION: "Done Production",
 };
 
 /** Allowed lifecycle transitions (FR-03.3 state machine). */
-export const ALLOWED_STATUS_TRANSITIONS: Record<WorkflowStatus, WorkflowStatus[]> = {
-  NEW: ["TRIAGED", "IN_PROGRESS"],
-  TRIAGED: ["IN_PROGRESS", "CLOSED"],
-  IN_PROGRESS: ["READY_FOR_QA"],
-  READY_FOR_QA: ["CLOSED", "IN_PROGRESS"], // QA can reject back to dev
-  CLOSED: [],
-};
+export const ALLOWED_STATUS_TRANSITIONS: Record<WorkflowStatus, WorkflowStatus[]> =
+  Object.fromEntries(
+    WORKFLOW_STATUSES.map((from) => [
+      from,
+      from === FINAL_WORKFLOW_STATUS ? [] : WORKFLOW_STATUSES.filter((to) => to !== from),
+    ]),
+  ) as Record<WorkflowStatus, WorkflowStatus[]>;
 
 /* -------------------------------- Portals --------------------------------- */
 
@@ -143,6 +155,8 @@ export const COMMENT_MAX_LENGTH = 2000;
 export interface CommentDTO {
   id: number;
   bugReportId: number;
+  /** Top-level comment this one replies to; null for top-level comments. */
+  parentId: number | null;
   body: string;
   createdAt: string;
   author: { id: number; fullName: string; role: Role };
@@ -154,7 +168,7 @@ export interface NotificationDTO {
   id: number;
   bugReportId: number;
   message: string;
-  type: "NEED_INFO" | "READY_FOR_QA" | "ASSIGNED" | "COMMENT" | "MENTION";
+  type: "NEED_INFO" | "READY_FOR_QA" | "ASSIGNED" | "COMMENT" | "MENTION" | "REPLY";
   isRead: boolean;
   createdAt: string;
 }
@@ -168,7 +182,7 @@ export interface StatsDTO {
   needInfo: number;
   inProgress: number;
   readyForQa: number;
-  closed: number;
+  doneProduction: number;
 }
 
 /**
@@ -180,7 +194,7 @@ export interface FeatureStatsDTO {
   name: string;
   isActive: boolean;
   total: number;
-  /** total - closed */
+  /** total - doneProduction */
   open: number;
   /* by triage classification */
   pendingTriage: number;
@@ -188,11 +202,13 @@ export interface FeatureStatsDTO {
   byDesign: number;
   needInfo: number;
   /* by workflow status */
-  newCount: number;
-  triaged: number;
+  block: number;
+  feedback: number;
   inProgress: number;
   readyForQa: number;
-  closed: number;
+  doneDevelopment: number;
+  doneUat: number;
+  doneProduction: number;
 }
 
 export interface Paginated<T> {

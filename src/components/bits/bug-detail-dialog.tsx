@@ -35,8 +35,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AttachmentPreview } from "@/components/bits/attachment-preview";
 import { RoleBadge, StatusBadge, TriageBadge } from "@/components/bits/badges";
 import { BugForm } from "@/components/bits/bug-form";
@@ -44,10 +42,8 @@ import { CommentsCard } from "@/components/bits/comments-card";
 import {
   canAssign,
   canDeleteBug,
-  canEditCause,
   canEditReporterFields,
   canManageStatus,
-  canTriage,
 } from "@/components/bits/permissions";
 import { useBug, useDeleteBug, useMe, usePatchBug, useUsers } from "@/lib/queries";
 import { formatICTSeconds } from "@/lib/ict";
@@ -55,16 +51,12 @@ import {
   ALLOWED_STATUS_TRANSITIONS,
   WORKFLOW_STATUSES,
   ROLE_LABELS,
-  TRIAGE_CLASSIFICATIONS,
-  TRIAGE_LABELS,
   WORKFLOW_LABELS,
-  type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
 import {
   AlertTriangle,
   CheckCircle2,
-  Info,
   Pencil,
   Trash2,
 } from "lucide-react";
@@ -80,54 +72,6 @@ function MetaRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-function ReadOnlyText({ value }: { value: string | null }) {
-  if (value == null || value === "") {
-    return <p className="text-sm text-muted-foreground">—</p>;
-  }
-  return <p className="whitespace-pre-line text-sm">{value}</p>;
-}
-
-/**
- * Draft textarea whose state is reset whenever the server value or ticket
- * changes (via its key) — no effect needed to stay in sync.
- */
-function EditableTextarea({
-  label,
-  value,
-  placeholder,
-  disabled,
-  onSave,
-}: {
-  label: string;
-  value: string;
-  placeholder: string;
-  disabled: boolean;
-  onSave: (trimmedOrNull: string | null) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const dirty = draft !== value;
-  return (
-    <>
-      <Textarea
-        rows={2}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        placeholder={placeholder}
-        aria-label={label}
-        disabled={disabled}
-      />
-      <Button
-        size="sm"
-        className="h-9"
-        disabled={disabled || !dirty}
-        onClick={() => onSave(draft.trim() || null)}
-      >
-        Save {label.toLowerCase()}
-      </Button>
-    </>
-  );
-}
-
 export function BugDetailDialog() {
   const selectedBugId = useUiStore((s) => s.selectedBugId);
   const setSelectedBugId = useUiStore((s) => s.setSelectedBugId);
@@ -140,7 +84,7 @@ export function BugDetailDialog() {
   const deleteBug = useDeleteBug();
 
   const bug = bugQuery.data?.bug ?? null;
-  const isClosed = bug?.workflowStatus === "CLOSED";
+  const isClosed = bug?.workflowStatus === "DONE_PRODUCTION";
 
   const [editOpen, setEditOpen] = useState(false);
 
@@ -148,8 +92,6 @@ export function BugDetailDialog() {
   const isAdmin = user?.role === "ADMIN";
   const locked = isClosed && !isAdmin;
 
-  const canTriageNow = !!user && canTriage(user) && !locked;
-  const canCauseNow = !!user && canEditCause(user) && !locked;
   const canStatusNow = !!user && canManageStatus(user) && !locked;
   const canAssignNow = !!user && canAssign(user) && !locked;
   const users = useUsers({ enabled: open && !!canAssignNow });
@@ -159,11 +101,11 @@ export function BugDetailDialog() {
     : isAdmin
       ? WORKFLOW_STATUSES
       : Array.from(
-          new Set<WorkflowStatus>([
-            bug.workflowStatus,
-            ...ALLOWED_STATUS_TRANSITIONS[bug.workflowStatus],
-          ]),
-        );
+        new Set<WorkflowStatus>([
+          bug.workflowStatus,
+          ...ALLOWED_STATUS_TRANSITIONS[bug.workflowStatus],
+        ]),
+      );
 
   const handleDelete = () => {
     if (!bug) return;
@@ -268,7 +210,7 @@ export function BugDetailDialog() {
             <Card className="gap-3 p-4">
               <CardHeader className="px-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle className="text-sm">Defect description</CardTitle>
+                  <CardTitle className="text-sm">Description</CardTitle>
                   {user && canEditReporterFields(user, bug) && (
                     <Button
                       variant="outline"
@@ -340,106 +282,6 @@ export function BugDetailDialog() {
               </DialogContent>
             </Dialog>
 
-            {/* 2 — Triage & engineering */}
-            <Card className="gap-3 p-4">
-              <CardHeader className="px-0">
-                <CardTitle className="text-sm">Triage &amp; engineering</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 px-0">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Triage classification
-                  </p>
-                  {canTriageNow ? (
-                    <Select
-                      value={bug.triageClassification}
-                      onValueChange={(v) =>
-                        savePatch({
-                          triageClassification: v as TriageClassification,
-                        })
-                      }
-                      disabled={patchBug.isPending}
-                    >
-                      <SelectTrigger
-                        className="w-full sm:w-[220px]"
-                        aria-label="Triage classification"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {TRIAGE_CLASSIFICATIONS.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {TRIAGE_LABELS[c]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <TriageBadge value={bug.triageClassification} />
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Likely cause
-                  </p>
-                  {canCauseNow ? (
-                    <EditableTextarea
-                      key={`cause-${bug.id}-${bug.likelyCause ?? ""}`}
-                      label="Likely cause"
-                      value={bug.likelyCause ?? ""}
-                      placeholder="Root cause of the defect"
-                      disabled={patchBug.isPending}
-                      onSave={(draft) => savePatch({ likelyCause: draft })}
-                    />
-                  ) : (
-                    <ReadOnlyText value={bug.likelyCause} />
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-1">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      Fix requirement
-                    </p>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          aria-label="About fix requirement"
-                          className="text-muted-foreground hover:text-foreground"
-                        >
-                          <Info className="size-3.5" aria-hidden />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-64">
-                        One testable sentence QA will verify
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
-                  {canTriageNow ? (
-                    <>
-                      <EditableTextarea
-                        key={`fix-${bug.id}-${bug.fixRequirement ?? ""}`}
-                        label="Fix requirement"
-                        value={bug.fixRequirement ?? ""}
-                        placeholder="What engineering must change"
-                        disabled={patchBug.isPending}
-                        onSave={(draft) => savePatch({ fixRequirement: draft })}
-                      />
-                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Info className="size-3" aria-hidden />
-                        One testable sentence QA will verify
-                      </p>
-                    </>
-                  ) : (
-                    <ReadOnlyText value={bug.fixRequirement} />
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
             {/* 3 — Workflow */}
             <Card className="gap-3 p-4">
               <CardHeader className="px-0">
@@ -506,9 +348,6 @@ export function BugDetailDialog() {
                     )}
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Lifecycle: New → Triaged → In Progress → Ready for QA → Closed
-                </p>
               </CardContent>
             </Card>
 

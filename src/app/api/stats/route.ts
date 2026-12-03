@@ -19,7 +19,7 @@ export async function GET() {
     });
 
     let total = 0;
-    let closed = 0;
+    let doneProduction = 0;
     let pendingTriage = 0;
     let confirmedBugs = 0;
     let byDesign = 0;
@@ -28,9 +28,9 @@ export async function GET() {
     let readyForQa = 0;
     for (const g of groups) {
       const n = g._count._all;
-      const isClosed = g.workflowStatus === "CLOSED";
+      const isClosed = g.workflowStatus === "DONE_PRODUCTION";
       total += n;
-      if (isClosed) closed += n;
+      if (isClosed) doneProduction += n;
       if (g.workflowStatus === "IN_PROGRESS") inProgress += n;
       if (g.workflowStatus === "READY_FOR_QA") readyForQa += n;
       if (g.triageClassification === "PENDING" && !isClosed) pendingTriage += n;
@@ -38,7 +38,7 @@ export async function GET() {
       if (g.triageClassification === "BY_DESIGN") byDesign += n;
       if (g.triageClassification === "NEED_INFO") needInfo += n;
     }
-    const open = total - closed;
+    const open = total - doneProduction;
 
     return NextResponse.json({
       total,
@@ -49,7 +49,7 @@ export async function GET() {
       needInfo,
       inProgress,
       readyForQa,
-      closed,
+      doneProduction,
     });
   } catch (error) {
     return serverError("GET /api/stats", error);

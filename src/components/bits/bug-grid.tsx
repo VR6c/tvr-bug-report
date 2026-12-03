@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * BITS — Bug Grid: stats strip, filter bar and the color-coded 14-column grid
- * with a two-row header ("Reporter Submission" / "Triage & Engineering" /
- * "Environment & Workflow").
+ * BITS — Bug Grid: stats strip, filter bar and the color-coded 11-column grid
+ * with a two-row header ("Reporter Submission" / "Environment & Workflow").
  */
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -35,12 +34,11 @@ import {
 import {
   BugCard,
   InlineStatusSelect,
-  InlineTriageSelect,
   StatCard,
   useDebouncedInput,
 } from "@/components/bits/bug-grid-parts";
-import { StatusBadge, TriageBadge } from "@/components/bits/badges";
-import { canExport, canManageStatus, canTriage } from "@/components/bits/permissions";
+import { StatusBadge } from "@/components/bits/badges";
+import { canExport, canManageStatus } from "@/components/bits/permissions";
 import type { SessionUser } from "@/lib/types";
 import {
   TRIAGE_CLASSIFICATIONS,
@@ -102,16 +100,14 @@ export async function downloadExport(query: BugListQuery): Promise<void> {
 /* ---------------------------------- types ---------------------------------- */
 
 type SortKey = NonNullable<BugListQuery["sortBy"]>;
-type HeaderGroup = "reporter" | "triage" | "env";
+type HeaderGroup = "reporter" | "env";
 
 const GROUP_ROW1_BG: Record<HeaderGroup, string> = {
   reporter: "bg-group-reporter",
-  triage: "bg-group-triage",
   env: "bg-group-env",
 };
 const GROUP_ROW2_BG: Record<HeaderGroup, string> = {
   reporter: "bg-group-reporter/90",
-  triage: "bg-group-triage/90",
   env: "bg-group-env/90",
 };
 
@@ -128,9 +124,6 @@ const COLUMNS: ColumnDef[] = [
   { label: "Issue", group: "reporter" },
   { label: "Expected", group: "reporter" },
   { label: "Result", group: "reporter" },
-  { label: "Bug or by design", group: "triage" },
-  { label: "Likely cause", group: "triage" },
-  { label: "Fix requirement", group: "triage" },
   { label: "Workflow Status", group: "env", sortKey: "workflowStatus" },
   { label: "Client", group: "env" },
   { label: "Occurred (UTC+7)", group: "env", sortKey: "occurredAt" },
@@ -561,9 +554,9 @@ export function BugGrid({ user }: { user: SessionUser }) {
               ))}
           </ul>
 
-          {/* xl and up: full 14-column grid */}
+          {/* xl and up: full 11-column grid */}
           <div className="scrollbar-thin hidden overflow-x-auto rounded-lg border xl:block">
-            <Table className="min-w-[1500px]">
+            <Table className="min-w-[1200px]">
               <TableHeader>
                 {/* Row 1 — group headers */}
                 <TableRow className="border-b-0 hover:bg-transparent">
@@ -573,13 +566,6 @@ export function BugGrid({ user }: { user: SessionUser }) {
                     className={cn(GROUP_ROW1_BG.reporter, "text-center text-xs font-semibold uppercase tracking-wider text-white px-3 py-2")}
                   >
                     Reporter Submission
-                  </TableHead>
-                  <TableHead
-                    colSpan={3}
-                    scope="colgroup"
-                    className={cn(GROUP_ROW1_BG.triage, "text-center text-xs font-semibold uppercase tracking-wider text-white px-3 py-2")}
-                  >
-                    Triage &amp; Engineering
                   </TableHead>
                   <TableHead
                     colSpan={5}
@@ -606,7 +592,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
                 {bugs.isLoading &&
                   Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={`skeleton-${i}`} className="hover:bg-transparent">
-                      <TableCell colSpan={14} className="px-3 py-1">
+                      <TableCell colSpan={11} className="px-3 py-1">
                         <Skeleton className="h-10 w-full" />
                       </TableCell>
                     </TableRow>
@@ -614,7 +600,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
 
                 {!bugs.isLoading && data && data.data.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={14} className="px-3 py-12">
+                    <TableCell colSpan={11} className="px-3 py-12">
                       <div className="flex flex-col items-center gap-2 text-center">
                         <BugOff className="size-10 text-muted-foreground/50" aria-hidden />
                         <p className="text-sm font-medium">No bug reports match your filters</p>
@@ -674,37 +660,6 @@ export function BugGrid({ user }: { user: SessionUser }) {
                         <TableCell className="px-3 py-2">
                           <span className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words" title={bug.actualResult}>
                             {bug.actualResult}
-                          </span>
-                        </TableCell>
-                        <TableCell className="px-3 py-2">
-                          {canTriage(user) ? (
-                            <InlineTriageSelect
-                              bug={bug}
-                              onChange={(v) =>
-                                patchBug.mutate({
-                                  id: bug.id,
-                                  data: { triageClassification: v },
-                                })
-                              }
-                            />
-                          ) : (
-                            <TriageBadge value={bug.triageClassification} />
-                          )}
-                        </TableCell>
-                        <TableCell className="px-3 py-2">
-                          <span
-                            className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words"
-                            title={bug.likelyCause ?? undefined}
-                          >
-                            {bug.likelyCause ?? DASH}
-                          </span>
-                        </TableCell>
-                        <TableCell className="px-3 py-2">
-                          <span
-                            className="line-clamp-2 block w-[200px] max-w-[200px] whitespace-normal break-words"
-                            title={bug.fixRequirement ?? undefined}
-                          >
-                            {bug.fixRequirement ?? DASH}
                           </span>
                         </TableCell>
                         <TableCell className="px-3 py-2">

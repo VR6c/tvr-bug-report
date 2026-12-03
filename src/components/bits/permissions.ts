@@ -34,11 +34,11 @@ export function canEditReporterFields(
 ): boolean {
   if (!user) return false;
   if (user.role === "ADMIN") return true;
-  if (user.role === "PRODUCT_QA") return bug.workflowStatus !== "CLOSED";
+  if (user.role === "PRODUCT_QA") return bug.workflowStatus !== "DONE_PRODUCTION";
   return (
     user.role === "REPORTER" &&
     bug.reporter.id === user.id &&
-    bug.workflowStatus !== "CLOSED"
+    bug.workflowStatus !== "DONE_PRODUCTION"
   );
 }
 

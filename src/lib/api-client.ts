@@ -121,10 +121,11 @@ export const api = {
     body: string,
     mentionedUserIds: number[] = [],
     attachmentUrls: string[] = [],
+    parentId?: number,
   ) {
     return request<{ comment: CommentDTO }>(`/api/bugs/${bugId}/comments`, {
       method: "POST",
-      body: JSON.stringify({ body, mentionedUserIds, attachmentUrls }),
+      body: JSON.stringify({ body, mentionedUserIds, attachmentUrls, parentId }),
     });
   },
   async deleteComment(bugId: number, commentId: number) {
