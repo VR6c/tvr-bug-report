@@ -5,7 +5,7 @@
  * and inside a dialog (edit mode from the ticket detail view).
  */
 import { useEffect, useRef, useState } from "react";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/attachments";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, extensionOf, isImageExtension } from "@/lib/attachments";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -520,7 +520,11 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                       key={url}
                       className="flex max-w-[240px] items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs"
                     >
-                      <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                      {isImageExtension(extensionOf(url)) ? (
+                        <img src={url} alt="" className="size-8 shrink-0 rounded object-cover" />
+                      ) : (
+                        <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                      )}
                       <a
                         href={url}
                         target="_blank"
