@@ -26,6 +26,8 @@ export interface MentionCandidate {
 type TextareaProps = Omit<React.ComponentProps<typeof Textarea>, "value" | "onChange">;
 
 interface Props extends TextareaProps {
+  /** True while the user list is still being fetched. */
+  loading?: boolean;
   value: string;
   picked: MentionCandidate[];
   candidates: MentionCandidate[];
@@ -36,6 +38,7 @@ export function MentionTextarea({
   value,
   picked,
   candidates,
+  loading = false,
   onChange,
   maxLength = Infinity,
   className,
@@ -49,11 +52,18 @@ export function MentionTextarea({
   const [dismissed, setDismissed] = useState(false);
 
   const trigger = findMentionQuery(value, caret);
-  const options =
-    trigger && !dismissed && picked.length < MAX_MENTIONS
-      ? suggestMentions(candidates, trigger.query)
-      : [];
+  const listening = !!trigger && !dismissed && picked.length < MAX_MENTIONS;
+  const options = listening ? suggestMentions(candidates, trigger.query) : [];
   const open = options.length > 0;
+  // Explain an empty picker while the user is still on the first word of the name.
+  const status =
+    listening && !open && !trigger.query.includes(" ")
+      ? loading
+        ? "Loading users…"
+        : candidates.length === 0
+          ? "No users available to mention"
+          : "No matching users"
+      : null;
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
 
   // Restore the caret after a pick (the controlled value re-renders first).
@@ -117,6 +127,14 @@ export function MentionTextarea({
         onKeyDown={onKeyDown}
         onBlur={() => setDismissed(true)}
       />
+      {status && (
+        <p
+          role="status"
+          className="absolute inset-x-0 top-full z-50 mt-1 rounded-md border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-md"
+        >
+          {status}
+        </p>
+      )}
       {open && (
         <ul
           id={listId}
