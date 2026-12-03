@@ -2,7 +2,7 @@
  * GET    /api/bugs/[id] — bug detail with the full audit trail.
  * PATCH  /api/bugs/[id] — RBAC-guarded edit with workflow state machine,
  *                         audit logging and notifications (FR-02 / FR-03, NFR-02).
- * DELETE /api/bugs/[id] — admin-only hard delete (cascades audit + notifications).
+ * DELETE /api/bugs/[id] — admin-only hard delete (cascades audit + notifications + comments).
  */
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -475,6 +475,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     await db.$transaction([
       db.auditLog.deleteMany({ where: { bugReportId: bugId } }),
       db.notification.deleteMany({ where: { bugReportId: bugId } }),
+      db.comment.deleteMany({ where: { bugReportId: bugId } }),
       db.bugReport.delete({ where: { id: bugId } }),
     ]);
 

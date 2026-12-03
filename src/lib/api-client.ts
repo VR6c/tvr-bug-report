@@ -9,6 +9,7 @@ import type {
   BugListQuery,
   BugPatchPayload,
   BugReportDTO,
+  CommentDTO,
   FeatureDTO,
   FeatureStatsDTO,
   ImportResultDTO,
@@ -111,6 +112,20 @@ export const api = {
     return request<{ bug: BugReportDTO; auditLogs: AuditLogDTO[] }>(
       `/api/bugs/${id}`,
     );
+  },
+  async listComments(bugId: number) {
+    return request<{ data: CommentDTO[] }>(`/api/bugs/${bugId}/comments`);
+  },
+  async addComment(bugId: number, body: string) {
+    return request<{ comment: CommentDTO }>(`/api/bugs/${bugId}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
+    });
+  },
+  async deleteComment(bugId: number, commentId: number) {
+    return request<{ ok: true }>(`/api/bugs/${bugId}/comments/${commentId}`, {
+      method: "DELETE",
+    });
   },
   /** Per-feature aggregates for the "List Bug Report by Feature" view. */
   async bugsByFeature() {

@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FIELD_LABELS,
+  canDeleteComment,
+  commentRecipients,
   fieldsAllowedForRole,
   isTransitionAllowed,
   resolveRequestedStatus,
@@ -70,4 +72,18 @@ test("by-design always resolves to CLOSED, overriding the requested status", () 
   assert.equal(resolveRequestedStatus("BY_DESIGN", "IN_PROGRESS"), "CLOSED");
   assert.equal(resolveRequestedStatus("BUG", "TRIAGED"), "TRIAGED");
   assert.equal(resolveRequestedStatus("BUG", undefined), undefined);
+});
+
+test("comment recipients are deduped and exclude the author", () => {
+  assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: 2 }, 3), [1, 2]);
+  assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: 1 }, 3), [1]);
+  assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: null }, 3), [1]);
+  assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: 2 }, 1), [2]);
+  assert.deepEqual(commentRecipients({ reporterId: 1, assigneeId: null }, 1), []);
+});
+
+test("only the author or an admin may delete a comment", () => {
+  assert.ok(canDeleteComment({ id: 5, role: "REPORTER" }, { authorId: 5 }));
+  assert.ok(!canDeleteComment({ id: 6, role: "PRODUCT_QA" }, { authorId: 5 }));
+  assert.ok(canDeleteComment({ id: 6, role: "ADMIN" }, { authorId: 5 }));
 });

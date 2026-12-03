@@ -28,6 +28,7 @@ model User {
   assignedBugs  BugReport[]     @relation("Assignee")
   auditLogs     AuditLog[]
   notifications Notification[]
+  comments      Comment[]
 }
 
 // 4.2 features table (master lookup, admin-managed)
@@ -68,6 +69,7 @@ model BugReport {
   updatedAt            DateTime @updatedAt
 
   auditLogs AuditLog[]
+  comments  Comment[]
 }
 
 // 4.4 audit_logs table - immutable trail for triage/cause/fix/status changes
@@ -85,14 +87,27 @@ model AuditLog {
   @@index([bugReportId])
 }
 
-// In-app notifications (Need info / Ready for QA / Assigned alerts)
+// Discussion thread on a ticket (plain text, oldest first)
+model Comment {
+  id          Int       @id @default(autoincrement())
+  bugReportId Int
+  bugReport   BugReport @relation(fields: [bugReportId], references: [id])
+  authorId    Int
+  author      User      @relation(fields: [authorId], references: [id])
+  body        String
+  createdAt   DateTime  @default(now())
+
+  @@index([bugReportId])
+}
+
+// In-app notifications (Need info / Ready for QA / Assigned / Comment alerts)
 model Notification {
   id          Int      @id @default(autoincrement())
   userId      Int
   user        User     @relation(fields: [userId], references: [id])
   bugReportId Int
   message     String
-  // NEED_INFO | READY_FOR_QA | ASSIGNED
+  // NEED_INFO | READY_FOR_QA | ASSIGNED | COMMENT
   type        String
   isRead      Boolean  @default(false)
   createdAt   DateTime @default(now())

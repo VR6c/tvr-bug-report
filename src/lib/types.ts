@@ -138,11 +138,21 @@ export interface AuditLogDTO {
   changedByUser: { id: number; fullName: string; role: Role };
 }
 
+export const COMMENT_MAX_LENGTH = 2000;
+
+export interface CommentDTO {
+  id: number;
+  bugReportId: number;
+  body: string;
+  createdAt: string;
+  author: { id: number; fullName: string; role: Role };
+}
+
 export interface NotificationDTO {
   id: number;
   bugReportId: number;
   message: string;
-  type: "NEED_INFO" | "READY_FOR_QA" | "ASSIGNED";
+  type: "NEED_INFO" | "READY_FOR_QA" | "ASSIGNED" | "COMMENT";
   isRead: boolean;
   createdAt: string;
 }
