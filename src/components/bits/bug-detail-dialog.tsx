@@ -37,6 +37,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AttachmentPreview } from "@/components/bits/attachment-preview";
 import { RoleBadge, StatusBadge, TriageBadge } from "@/components/bits/badges";
 import { BugForm } from "@/components/bits/bug-form";
 import {
@@ -349,18 +350,9 @@ export function BugDetailDialog() {
                     {bug.attachmentUrls.length === 0 ? (
                       <span className="text-muted-foreground">No attachments</span>
                     ) : (
-                      <span className="flex flex-col gap-1">
+                      <span className="flex flex-col gap-2">
                         {bug.attachmentUrls.map((url) => (
-                          <a
-                            key={url}
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex max-w-full items-center gap-1.5 text-primary underline-offset-2 hover:underline"
-                          >
-                            <FileText className="size-3.5 shrink-0" aria-hidden />
-                            <span className="truncate">{basename(url)}</span>
-                          </a>
+                          <AttachmentPreview key={url} url={url} />
                         ))}
                       </span>
                     )}

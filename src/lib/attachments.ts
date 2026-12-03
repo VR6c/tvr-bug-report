@@ -25,8 +25,11 @@ export const UPLOAD_CONTENT_TYPES: Record<string, string> = {
   ".webm": "video/webm",
 };
 
-/** Image types that are safe to render inline; everything else downloads. */
-const INLINE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
+const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".webm"]);
+
+/** Image and video types are safe to render inline; everything else downloads. */
+const INLINE_EXTENSIONS = new Set([...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS]);
 
 export function extensionOf(fileName: string): string {
   const match = fileName.match(/\.[A-Za-z0-9]{1,8}$/);
@@ -35,6 +38,14 @@ export function extensionOf(fileName: string): string {
 
 export function isAllowedUploadExtension(ext: string): boolean {
   return Object.prototype.hasOwnProperty.call(UPLOAD_CONTENT_TYPES, ext);
+}
+
+export function isImageExtension(ext: string): boolean {
+  return IMAGE_EXTENSIONS.has(ext);
+}
+
+export function isVideoExtension(ext: string): boolean {
+  return VIDEO_EXTENSIONS.has(ext);
 }
 
 export function isInlineExtension(ext: string): boolean {

@@ -46,8 +46,9 @@ test("allowlist lookup ignores prototype keys", () => {
   assert.equal(isAllowedUploadExtension("__proto__"), false);
 });
 
-test("only raster images render inline", () => {
+test("only raster images and videos render inline", () => {
   assert.ok(isInlineExtension(".png"));
+  assert.ok(isInlineExtension(".mp4"));
   assert.equal(isInlineExtension(".pdf"), false);
   assert.equal(isInlineExtension(".txt"), false);
 });
