@@ -6,6 +6,7 @@
     "dev": "next dev -p 3000",
     "postinstall": "prisma generate",
     "build": "next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma db push --skip-generate; fi && next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test src/lib/*.test.ts",
