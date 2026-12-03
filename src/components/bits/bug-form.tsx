@@ -5,7 +5,8 @@
  * and inside a dialog (edit mode from the ticket detail view).
  */
 import { useEffect, useRef, useState } from "react";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, extensionOf, isImageExtension } from "@/lib/attachments";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
+import { FilePreviewDialog } from "@/components/bits/attachment-preview";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -128,6 +129,10 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
   );
   const [attachments, setAttachments] = useState<string[]>(bug?.attachmentUrls ?? []);
   const [uploading, setUploading] = useState(false);
+  // Local copies of files uploaded in this session, so they can be previewed
+  // before the report is submitted (keyed by the server URL).
+  const [localFiles, setLocalFiles] = useState<Record<string, { file: File; objectUrl: string }>>({});
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const activeFeatures = (features.data?.data ?? []).filter((f) => f.isActive);
@@ -154,6 +159,8 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
     setDeviceOsInfo("");
     setOccurredAt(nowIctWallClock());
     setAttachments([]);
+    Object.values(localFiles).forEach((l) => URL.revokeObjectURL(l.objectUrl));
+    setLocalFiles({});
     setErrors({});
   };
 
@@ -183,6 +190,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
       try {
         const res = await api.uploadFile(file);
         setAttachments((prev) => [...prev, res.url]);
+        setLocalFiles((prev) => ({ ...prev, [res.url]: { file, objectUrl: URL.createObjectURL(file) } }));
         toast.success(`${file.name} uploaded`, { id });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Upload failed", { id });
@@ -190,6 +198,24 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
     }
     setUploading(false);
   };
+
+  const removeAttachment = (url: string) => {
+    setAttachments((prev) => prev.filter((u) => u !== url));
+    setLocalFiles((prev) => {
+      if (prev[url]) URL.revokeObjectURL(prev[url].objectUrl);
+      const { [url]: _removed, ...rest } = prev;
+      return rest;
+    });
+  };
+
+  const localFilesRef = useRef(localFiles);
+  useEffect(() => {
+    localFilesRef.current = localFiles;
+  });
+  useEffect(
+    () => () => Object.values(localFilesRef.current).forEach((l) => URL.revokeObjectURL(l.objectUrl)),
+    [],
+  );
 
   const handleFilesRef = useRef(handleFiles);
   useEffect(() => {
@@ -520,24 +546,30 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                       key={url}
                       className="flex max-w-[240px] items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-xs"
                     >
-                      {isImageExtension(extensionOf(url)) ? (
-                        <img src={url} alt="" className="size-8 shrink-0 rounded object-cover" />
-                      ) : (
-                        <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                      )}
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="min-w-0 truncate underline-offset-2 hover:underline"
-                      >
-                        {basename(url)}
-                      </a>
+                      {(() => {
+                        const src = localFiles[url]?.objectUrl ?? url;
+                        const ext = extensionOf(url);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewUrl(url)}
+                            aria-label={`Preview ${basename(url)}`}
+                            className="flex min-w-0 items-center gap-1.5 underline-offset-2 hover:underline"
+                          >
+                            {isImageExtension(ext) ? (
+                              <img src={src} alt="" className="size-8 shrink-0 rounded object-cover" />
+                            ) : isVideoExtension(ext) ? (
+                              <video src={src} preload="metadata" muted className="size-8 shrink-0 rounded bg-black object-cover" />
+                            ) : (
+                              <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                            )}
+                            <span className="min-w-0 truncate">{localFiles[url]?.file.name ?? basename(url)}</span>
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
-                        onClick={() =>
-                          setAttachments((prev) => prev.filter((u) => u !== url))
-                        }
+                        onClick={() => removeAttachment(url)}
                         aria-label={`Remove attachment ${basename(url)}`}
                         className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                       >
@@ -546,6 +578,15 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                     </li>
                   ))}
                 </ul>
+              )}
+              {previewUrl && (
+                <FilePreviewDialog
+                  open
+                  onOpenChange={(o) => !o && setPreviewUrl(null)}
+                  src={localFiles[previewUrl]?.objectUrl ?? previewUrl}
+                  name={localFiles[previewUrl]?.file.name ?? basename(previewUrl)}
+                  file={localFiles[previewUrl]?.file}
+                />
               )}
             </div>
           </div>

@@ -4,7 +4,7 @@
  * BITS — inline preview for an uploaded attachment: images open in a lightbox,
  * videos play in place, everything else falls back to a file link.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
@@ -65,5 +65,88 @@ export function AttachmentPreview({ url }: { url: string }) {
       <FileText className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{name}</span>
     </a>
+  );
+}
+
+const TEXT_PREVIEW_BYTES = 20_000;
+const TEXT_EXTENSIONS = new Set([".txt", ".log", ".json", ".csv"]);
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/**
+ * Preview dialog for a file the user just attached. `src` is a local blob URL
+ * (or a server URL for already-saved attachments); `file` is present only for
+ * fresh uploads, which unlocks PDF and text previews.
+ */
+export function FilePreviewDialog({
+  open,
+  onOpenChange,
+  src,
+  name,
+  file,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  src: string;
+  name: string;
+  file?: File;
+}) {
+  const ext = extensionOf(name);
+  const isText = TEXT_EXTENSIONS.has(ext);
+  const isPdf = ext === ".pdf";
+  const [text, setText] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !isText) return;
+    let cancelled = false;
+    const load = file ? file.slice(0, TEXT_PREVIEW_BYTES).text() : fetch(src).then((r) => r.text());
+    load
+      .then((t) => !cancelled && setText(t.slice(0, TEXT_PREVIEW_BYTES)))
+      .catch(() => !cancelled && setText("Could not load a preview of this file."));
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isText, file, src]);
+
+  let body: React.ReactNode;
+  if (isImageExtension(ext)) {
+    body = <img src={src} alt={name} className="mx-auto max-h-[70dvh] w-auto max-w-full object-contain" />;
+  } else if (isVideoExtension(ext)) {
+    body = <video src={src} controls autoPlay className="mx-auto max-h-[70dvh] w-full rounded-md bg-black" />;
+  } else if (isPdf && file) {
+    body = <iframe src={src} title={name} className="h-[70dvh] w-full rounded-md border" />;
+  } else if (isText) {
+    body = (
+      <pre className="max-h-[70dvh] overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3 text-xs">
+        {text ?? "Loading…"}
+      </pre>
+    );
+  } else {
+    body = (
+      <div className="flex flex-col items-center gap-2 rounded-md border bg-muted/40 p-8 text-sm text-muted-foreground">
+        <FileText className="size-8" aria-hidden />
+        <span>No preview available for this file type.</span>
+        {file && <span className="text-xs">{formatBytes(file.size)}</span>}
+        <a href={src} download={name} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+          Open / download
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-auto sm:max-w-4xl">
+        <DialogTitle className="truncate pr-6 text-sm">
+          {name}
+          {file && <span className="ml-2 font-normal text-muted-foreground">{formatBytes(file.size)}</span>}
+        </DialogTitle>
+        {body}
+      </DialogContent>
+    </Dialog>
   );
 }
