@@ -29,7 +29,7 @@ export function AttachmentPreview({ url }: { url: string }) {
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Preview ${name}`}
-          className="block overflow-hidden rounded-md border bg-muted/40"
+          className="block w-fit max-w-full overflow-hidden rounded-md border bg-muted/40"
         >
           <img src={url} alt={name} loading="lazy" className="max-h-40 w-auto max-w-full object-contain" />
         </button>
