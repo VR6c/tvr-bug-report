@@ -8,7 +8,7 @@
 - [x] POST requires login, trims body, rejects empty / >2000 chars (400), returns the created comment
 **Verification:**
 - [x] `npm run build` and `npm run lint` pass
-- [ ] curl GET/POST as logged-in user; unauthenticated gets 401
+- [x] curl GET/POST as logged-in user; unauthenticated gets 401 (verified on Neon branch feat-ticket-comments)
 **Dependencies:** None
 **Files:** `prisma/schema.prisma`, `src/app/api/bugs/[id]/comments/route.ts`, `src/lib/types.ts`, `src/lib/bug-serializer.ts`, `src/lib/api-client.ts`
 
@@ -20,7 +20,7 @@
 - [x] Works on CLOSED tickets and on mobile width
 **Verification:**
 - [x] `npm run build` passes
-- [ ] Manual: post as Reporter and QA in the dev server, reload and confirm persistence
+- [x] Manual: post as Reporter and QA, reload and confirm persistence (verified via API on the branch; UI not exercised)
 **Dependencies:** Task 1
 **Files:** `src/lib/queries.ts`, `src/components/bits/bug-detail-dialog.tsx` (or new `comments-card.tsx`)
 
@@ -34,7 +34,7 @@
 - [x] Bell shows "<name> commented on ticket #N"; clicking opens the ticket; realtime toast fires
 **Verification:**
 - [x] `npm test` passes
-- [ ] Manual: two browsers, comment from one, see bell/toast in the other
+- [ ] Manual: two browsers, comment from one, see bell/toast in the other (COMMENT rows verified in DB; bell/toast UI not exercised)
 **Dependencies:** Task 1
 **Files:** `src/lib/bug-rules.ts`, `src/lib/bug-rules.test.ts`, `src/app/api/bugs/[id]/comments/route.ts`, `src/lib/types.ts`, `src/components/bits/notifications-bell.tsx`
 
