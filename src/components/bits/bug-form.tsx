@@ -26,13 +26,19 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useCreateBug, useFeatures, usePatchBug } from "@/lib/queries";
+import { useCreateBug, useFeatures, useMe, usePatchBug, useUsers } from "@/lib/queries";
+import { canAssign } from "@/components/bits/permissions";
 import { api } from "@/lib/api-client";
 import { formatICT, ictWallClockToUtc, nowIctWallClock } from "@/lib/ict";
 import {
+  ALLOWED_STATUS_TRANSITIONS,
   PORTALS,
+  ROLE_LABELS,
+  WORKFLOW_LABELS,
+  WORKFLOW_STATUSES,
   type BugReportDTO,
   type Portal,
+  type WorkflowStatus,
 } from "@/lib/types";
 import {
   FileText,
@@ -110,6 +116,16 @@ export interface BugFormProps {
 
 export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
   const features = useFeatures();
+  const me = useMe();
+  // Create mode only: QA / Admin may set status and assignee up front.
+  const showTriageFields = mode === "create" && canAssign(me.data?.user);
+  const users = useUsers({ enabled: showTriageFields });
+  const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>("NEW");
+  const [assigneeId, setAssigneeId] = useState("none");
+  const statusOptions: WorkflowStatus[] =
+    me.data?.user.role === "ADMIN"
+      ? [...WORKFLOW_STATUSES]
+      : ["NEW", ...ALLOWED_STATUS_TRANSITIONS.NEW];
   const createBug = useCreateBug();
   const patchBug = usePatchBug();
 
@@ -158,6 +174,8 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
     setAppVersion("");
     setDeviceOsInfo("");
     setOccurredAt(nowIctWallClock());
+    setWorkflowStatus("NEW");
+    setAssigneeId("none");
     setAttachments([]);
     Object.values(localFiles).forEach((l) => URL.revokeObjectURL(l.objectUrl));
     setLocalFiles({});
@@ -255,6 +273,8 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
           deviceOsInfo: trimmed(deviceOsInfo) ?? undefined,
           occurredAt: occurredIso,
           attachmentUrls: attachments.length > 0 ? attachments : undefined,
+          ...(showTriageFields && workflowStatus !== "NEW" ? { workflowStatus } : {}),
+          ...(showTriageFields && assigneeId !== "none" ? { assigneeId: Number(assigneeId) } : {}),
         },
         {
           onSuccess: (res) => {
@@ -516,6 +536,57 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                 <p className="text-xs text-destructive">{errors.occurredAt}</p>
               )}
             </div>
+
+            {showTriageFields && (
+              <>
+                <div className="space-y-1.5">
+                  <FieldLabel
+                    htmlFor="bug-status"
+                    label="Status"
+                    tip="Starting workflow status. Defaults to New."
+                  />
+                  <Select
+                    value={workflowStatus}
+                    onValueChange={(v) => setWorkflowStatus(v as WorkflowStatus)}
+                  >
+                    <SelectTrigger id="bug-status" className="w-full" aria-label="Status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusOptions.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {WORKFLOW_LABELS[s]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <FieldLabel
+                    htmlFor="bug-assignee"
+                    label="Assignee"
+                    tip="Who should work on this ticket. Optional."
+                  />
+                  <Select
+                    value={assigneeId}
+                    onValueChange={setAssigneeId}
+                    disabled={users.isLoading}
+                  >
+                    <SelectTrigger id="bug-assignee" className="w-full" aria-label="Assignee">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Unassigned</SelectItem>
+                      {(users.data?.data ?? []).map((u) => (
+                        <SelectItem key={u.id} value={String(u.id)}>
+                          {u.fullName} — {ROLE_LABELS[u.role]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
 
             <div className="space-y-1.5 sm:col-span-2">
               <FieldLabel

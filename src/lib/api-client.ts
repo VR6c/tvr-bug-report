@@ -132,7 +132,7 @@ export const api = {
     return request<{ data: FeatureStatsDTO[] }>("/api/bugs/by-feature");
   },
   async createBug(
-    payload: Omit<BugPatchPayload, "triageClassification" | "likelyCause" | "fixRequirement" | "workflowStatus" | "assigneeId">,
+    payload: Omit<BugPatchPayload, "triageClassification" | "likelyCause" | "fixRequirement">,
   ) {
     return request<{ bug: BugReportDTO }>("/api/bugs", {
       method: "POST",
