@@ -5,7 +5,7 @@
  */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireUser, serverError } from "@/lib/auth";
 import type { FeatureStatsDTO } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -94,7 +94,6 @@ export async function GET() {
 
     return NextResponse.json({ data });
   } catch (error) {
-    console.error("GET /api/bugs/by-feature failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/bugs/by-feature", error);
   }
 }

@@ -5,7 +5,7 @@
  * and inside a dialog (edit mode from the ticket detail view).
  */
 import { useEffect, useRef, useState } from "react";
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, UPLOAD_ACCEPT, extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, UPLOAD_ACCEPT, attachmentName, extensionOf, isImageExtension, isVideoExtension } from "@/lib/attachments";
 import { FilePreviewDialog } from "@/components/bits/attachment-preview";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,14 +58,6 @@ function splitScreenPortal(stored: string): { base: string; portal: Portal } {
     }
   }
   return { base: stored, portal: "Other" };
-}
-
-function basename(url: string): string {
-  try {
-    return decodeURIComponent(url.split("/").pop() || url);
-  } catch {
-    return url;
-  }
 }
 
 function FieldLabel({
@@ -624,7 +616,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                           <button
                             type="button"
                             onClick={() => setPreviewUrl(url)}
-                            aria-label={`Preview ${basename(url)}`}
+                            aria-label={`Preview ${attachmentName(url)}`}
                             className="flex min-w-0 items-center gap-1.5 underline-offset-2 hover:underline"
                           >
                             {isImageExtension(ext) ? (
@@ -634,14 +626,14 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                             ) : (
                               <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                             )}
-                            <span className="min-w-0 truncate">{localFiles[url]?.file.name ?? basename(url)}</span>
+                            <span className="min-w-0 truncate">{localFiles[url]?.file.name ?? attachmentName(url)}</span>
                           </button>
                         );
                       })()}
                       <button
                         type="button"
                         onClick={() => removeAttachment(url)}
-                        aria-label={`Remove attachment ${basename(url)}`}
+                        aria-label={`Remove attachment ${attachmentName(url)}`}
                         className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                       >
                         <X className="size-3.5" aria-hidden />
@@ -655,7 +647,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
                   open
                   onOpenChange={(o) => !o && setPreviewUrl(null)}
                   src={localFiles[previewUrl]?.objectUrl ?? previewUrl}
-                  name={localFiles[previewUrl]?.file.name ?? basename(previewUrl)}
+                  name={localFiles[previewUrl]?.file.name ?? attachmentName(previewUrl)}
                   file={localFiles[previewUrl]?.file}
                 />
               )}

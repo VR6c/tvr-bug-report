@@ -262,23 +262,6 @@ export interface ApiError {
 
 /* ------------------------------ Field metadata ---------------------------- */
 
-/** Which columns belong to the blue "Reporter Submission" header group (FR-04.1). */
-export const REPORTER_GROUP_FIELDS = [
-  "No.",
-  "Feature",
-  "Screen (Portal)",
-  "Issue",
-  "Expected",
-  "Result",
-] as const;
-
-/** Which columns belong to the green "Triage & Engineering" header group (FR-04.1). */
-export const TRIAGE_GROUP_FIELDS = [
-  "Bug or by design",
-  "Likely cause",
-  "Fix requirement",
-] as const;
-
 /** Full .xlsx column order shared by export/import (FR-04.3). */
 export const XLSX_COLUMNS = [
   "No.",

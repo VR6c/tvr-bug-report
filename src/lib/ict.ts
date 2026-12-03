@@ -5,7 +5,6 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
 export const ICT_TIMEZONE = "Asia/Phnom_Penh";
-export const ICT_LABEL = "ICT (UTC+7)";
 
 /** Format a UTC instant as ICT wall-clock: '2026-12-02 14:35'. */
 export function formatICT(date: Date | string): string {

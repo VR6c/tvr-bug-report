@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { badRequest, requireRole, requireUser } from "@/lib/auth";
+import { badRequest, requireRole, requireUser, serverError } from "@/lib/auth";
 import type { FeatureDTO } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -32,8 +32,7 @@ export async function GET() {
     }));
     return NextResponse.json({ data });
   } catch (error) {
-    console.error("GET /api/features failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/features", error);
   }
 }
 
@@ -75,7 +74,6 @@ export async function POST(request: Request) {
       throw error;
     }
   } catch (error) {
-    console.error("POST /api/features failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/features", error);
   }
 }

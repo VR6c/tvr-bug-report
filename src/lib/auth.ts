@@ -153,6 +153,12 @@ export function badRequest(message: string, status = 400): Response {
   return Response.json({ error: message }, { status });
 }
 
+/** Log an unexpected failure and return the generic 500 JSON response. */
+export function serverError(label: string, error: unknown): Response {
+  console.error(`${label} failed:`, error);
+  return Response.json({ error: "Internal server error" }, { status: 500 });
+}
+
 /** Ensure a session exists; otherwise produce the 401 response. */
 export async function requireUser(): Promise<AuthContext> {
   const user = await getSessionUser();

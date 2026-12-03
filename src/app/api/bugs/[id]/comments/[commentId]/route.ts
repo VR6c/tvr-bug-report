@@ -3,7 +3,7 @@
  */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { forbidden, notFound, requireUser } from "@/lib/auth";
+import { forbidden, notFound, requireUser, serverError } from "@/lib/auth";
 import { canDeleteComment } from "@/lib/bug-rules";
 import { parseId } from "@/lib/utils";
 
@@ -31,7 +31,6 @@ export async function DELETE(
     await db.comment.delete({ where: { id: commentIdNum } });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("DELETE /api/bugs/[id]/comments/[commentId] failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("DELETE /api/bugs/[id]/comments/[commentId]", error);
   }
 }

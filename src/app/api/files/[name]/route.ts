@@ -6,7 +6,7 @@
  * (videos honour Range requests so they can seek).
  */
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/auth";
+import { requireUser, serverError } from "@/lib/auth";
 import { UPLOAD_CONTENT_TYPES, extensionOf, isInlineExtension } from "@/lib/attachments";
 import { FilesError, getUploadsStorage } from "@/lib/storage";
 
@@ -64,7 +64,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ name
     }
     return new Response(body, { headers });
   } catch (error) {
-    console.error("GET /api/files/[name] failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/files/[name]", error);
   }
 }

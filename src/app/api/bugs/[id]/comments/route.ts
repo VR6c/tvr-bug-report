@@ -6,7 +6,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { badRequest, notFound, requireUser } from "@/lib/auth";
+import { badRequest, notFound, requireUser, serverError } from "@/lib/auth";
 import { commentNotificationTargets, MAX_MENTIONS, validMentionIds } from "@/lib/bug-rules";
 import { serializeComment } from "@/lib/bug-serializer";
 import { COMMENT_MAX_LENGTH } from "@/lib/types";
@@ -61,8 +61,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const usersById = new Map(mentioned.map((u) => [u.id, u]));
     return NextResponse.json({ data: comments.map((c) => serializeComment(c, usersById)) });
   } catch (error) {
-    console.error("GET /api/bugs/[id]/comments failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/bugs/[id]/comments", error);
   }
 }
 
@@ -144,7 +143,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const usersById = new Map(candidates.map((u) => [u.id, u]));
     return NextResponse.json({ comment: serializeComment(comment, usersById) }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/bugs/[id]/comments failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/bugs/[id]/comments", error);
   }
 }

@@ -52,13 +52,13 @@ import {
   type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
+import { Pager } from "@/components/bits/pager";
 import { useUiStore } from "@/store/ui";
 import {
   ArrowLeft,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ChevronLeft,
   ChevronRight,
   Eye,
   ListFilter,
@@ -76,10 +76,6 @@ type SortField =
   | "workflowStatus"
   | "occurredAt";
 
-/* ----------------------------- palette helpers ---------------------------- */
-
-const STATUS_CHIP_ACTIVE = STATUS_STYLES;
-const TRIAGE_CHIP_ACTIVE = TRIAGE_STYLES;
 
 /** Non-interactive colored dot + label + count used on the overview cards. */
 function DotStat({
@@ -343,35 +339,35 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
           label={TRIAGE_LABELS.PENDING}
           count={stats.pendingTriage}
           active={classification === "PENDING"}
-          activeClass={TRIAGE_CHIP_ACTIVE.PENDING}
+          activeClass={TRIAGE_STYLES.PENDING}
           onToggle={() => toggleClassification("PENDING")}
         />
         <StatChip
           label={TRIAGE_LABELS.BUG}
           count={stats.confirmedBugs}
           active={classification === "BUG"}
-          activeClass={TRIAGE_CHIP_ACTIVE.BUG}
+          activeClass={TRIAGE_STYLES.BUG}
           onToggle={() => toggleClassification("BUG")}
         />
         <StatChip
           label={WORKFLOW_LABELS.IN_PROGRESS}
           count={stats.inProgress}
           active={status === "IN_PROGRESS"}
-          activeClass={STATUS_CHIP_ACTIVE.IN_PROGRESS}
+          activeClass={STATUS_STYLES.IN_PROGRESS}
           onToggle={() => toggleStatus("IN_PROGRESS")}
         />
         <StatChip
           label={WORKFLOW_LABELS.READY_FOR_QA}
           count={stats.readyForQa}
           active={status === "READY_FOR_QA"}
-          activeClass={STATUS_CHIP_ACTIVE.READY_FOR_QA}
+          activeClass={STATUS_STYLES.READY_FOR_QA}
           onToggle={() => toggleStatus("READY_FOR_QA")}
         />
         <StatChip
           label={WORKFLOW_LABELS.CLOSED}
           count={stats.closed}
           active={status === "CLOSED"}
-          activeClass={STATUS_CHIP_ACTIVE.CLOSED}
+          activeClass={STATUS_STYLES.CLOSED}
           onToggle={() => toggleStatus("CLOSED")}
         />
       </div>
@@ -586,31 +582,12 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
             ? "Loading..."
             : `Showing ${from}–${to} of ${total} report${total === 1 ? "" : "s"}`}
         </p>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-8"
-            disabled={page <= 1 || bugs.isFetching}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            aria-label="Previous page"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-          </Button>
-          <span className="text-xs tabular-nums text-muted-foreground">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-8"
-            disabled={page >= totalPages || bugs.isFetching}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            aria-label="Next page"
-          >
-            <ChevronRight className="size-4" aria-hidden />
-          </Button>
-        </div>
+        <Pager
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          disabled={bugs.isFetching}
+        />
       </div>
     </section>
   );

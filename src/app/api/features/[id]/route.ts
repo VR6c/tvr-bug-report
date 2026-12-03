@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { badRequest, notFound, requireRole } from "@/lib/auth";
+import { badRequest, notFound, requireRole, serverError } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -76,8 +76,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       throw error;
     }
   } catch (error) {
-    console.error("PATCH /api/features/[id] failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("PATCH /api/features/[id]", error);
   }
 }
 
@@ -108,7 +107,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     await db.feature.delete({ where: { id: featureId } });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("DELETE /api/features/[id] failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("DELETE /api/features/[id]", error);
   }
 }

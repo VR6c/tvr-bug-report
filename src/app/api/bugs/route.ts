@@ -7,11 +7,11 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { attachmentUrlsSchema } from "@/lib/attachments";
-import { badRequest, requireRole, requireUser } from "@/lib/auth";
+import { badRequest, requireRole, requireUser, serverError } from "@/lib/auth";
 import { serializeBug } from "@/lib/bug-serializer";
+import { normalizeNullableText } from "@/lib/utils";
 import { ictDayEndUtc, ictDayStartUtc } from "@/lib/ict";
 import { ALLOWED_STATUS_TRANSITIONS, TRIAGE_CLASSIFICATIONS, WORKFLOW_STATUSES } from "@/lib/types";
-import type { WorkflowStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -78,14 +78,6 @@ function buildOrderBy(
     default:
       return { id: sortOrder };
   }
-}
-
-/** Optional free-text fields are stored as NULL when empty/whitespace-only. */
-function normalizeNullableText(value: string | null | undefined): string | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === null) return null;
-  const trimmed = value.trim();
-  return trimmed === "" ? null : trimmed;
 }
 
 export async function GET(request: Request) {
@@ -157,8 +149,7 @@ export async function GET(request: Request) {
       pageSize: q.pageSize,
     });
   } catch (error) {
-    console.error("GET /api/bugs failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("GET /api/bugs", error);
   }
 }
 
@@ -250,7 +241,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ bug: serializeBug(bug) }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/bugs failed:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError("POST /api/bugs", error);
   }
 }

@@ -78,3 +78,12 @@ export const commentAttachmentUrlsSchema = z
 export function hasCommentContent(body: string, attachmentUrls: string[]): boolean {
   return body.trim().length > 0 || attachmentUrls.length > 0;
 }
+
+/** Display name for an attachment URL: its last path segment, decoded. */
+export function attachmentName(url: string): string {
+  try {
+    return decodeURIComponent(url.split("/").pop() || url);
+  } catch {
+    return url;
+  }
+}

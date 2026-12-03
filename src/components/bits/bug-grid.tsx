@@ -11,9 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -45,12 +43,10 @@ import { StatusBadge, TriageBadge } from "@/components/bits/badges";
 import { canExport, canManageStatus, canTriage } from "@/components/bits/permissions";
 import type { SessionUser } from "@/lib/types";
 import {
-  ALLOWED_STATUS_TRANSITIONS,
   TRIAGE_CLASSIFICATIONS,
   TRIAGE_LABELS,
   WORKFLOW_LABELS,
   type BugListQuery,
-  type BugReportDTO,
   type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
@@ -64,13 +60,12 @@ import {
   ArrowUp,
   ArrowUpDown,
   BugOff,
-  ChevronLeft,
-  ChevronRight,
   Download,
   RotateCcw,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import { Pager } from "@/components/bits/pager";
 import { toast } from "sonner";
 
 /* ------------------------- shared filter/export helpers -------------------- */
@@ -769,31 +764,13 @@ export function BugGrid({ user }: { user: SessionUser }) {
                 {from}–{to} of {total} tickets
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 sm:justify-end">
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-10 sm:size-8"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="size-4" aria-hidden />
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                Page {page} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-10 sm:size-8"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-                aria-label="Next page"
-              >
-                <ChevronRight className="size-4" aria-hidden />
-              </Button>
-            </div>
+            <Pager
+              page={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              className="justify-between sm:justify-end"
+              buttonClassName="size-10 sm:size-8"
+            />
           </div>
         </CardContent>
       </Card>
