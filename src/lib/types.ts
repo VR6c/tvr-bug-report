@@ -147,6 +147,7 @@ export interface CommentDTO {
   createdAt: string;
   author: { id: number; fullName: string; role: Role };
   mentions: { id: number; fullName: string }[];
+  attachmentUrls: string[];
 }
 
 export interface NotificationDTO {

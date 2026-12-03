@@ -10,19 +10,28 @@ import { badRequest, notFound, requireUser } from "@/lib/auth";
 import { commentNotificationTargets, MAX_MENTIONS, validMentionIds } from "@/lib/bug-rules";
 import { serializeComment } from "@/lib/bug-serializer";
 import { COMMENT_MAX_LENGTH } from "@/lib/types";
+import { commentAttachmentUrlsSchema, hasCommentContent } from "@/lib/attachments";
 import { parseId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-const commentSchema = z.object({
-  body: z
-    .string()
-    .trim()
-    .min(1, "Comment cannot be empty")
-    .max(COMMENT_MAX_LENGTH, `Comment must be at most ${COMMENT_MAX_LENGTH} characters`),
-  // Ids picked in the @ picker; the server re-checks them against the body.
-  mentionedUserIds: z.array(z.number().int().positive()).max(50).default([]),
-});
+const commentSchema = z
+  .object({
+    // May be empty when the comment carries attachments.
+    body: z
+      .string()
+      .trim()
+      .max(COMMENT_MAX_LENGTH, `Comment must be at most ${COMMENT_MAX_LENGTH} characters`)
+      .default(""),
+    // Ids picked in the @ picker; the server re-checks them against the body.
+    mentionedUserIds: z.array(z.number().int().positive()).max(50).default([]),
+    // URLs returned by POST /api/upload; the schema only accepts that exact shape.
+    attachmentUrls: commentAttachmentUrlsSchema.default([]),
+  })
+  .refine((c) => hasCommentContent(c.body, c.attachmentUrls), {
+    message: "Comment cannot be empty",
+    path: ["body"],
+  });
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -84,6 +93,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!bug) return notFound("Bug report not found");
 
     const { body, mentionedUserIds } = parsed.data;
+    const attachmentUrls = [...new Set(parsed.data.attachmentUrls)];
     const candidates =
       mentionedUserIds.length > 0
         ? await db.user.findMany({
@@ -100,7 +110,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const excerpt = body.slice(0, 80);
     const comment = await db.$transaction(async (tx) => {
       const row = await tx.comment.create({
-        data: { bugReportId: bugId, authorId: user.id, body, mentionedUserIds: mentionIds },
+        data: {
+          bugReportId: bugId,
+          authorId: user.id,
+          body,
+          mentionedUserIds: mentionIds,
+          attachmentUrls: JSON.stringify(attachmentUrls),
+        },
         include: { author: true },
       });
       const notifications = [
@@ -108,7 +124,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           userId,
           bugReportId: bugId,
           type: "COMMENT",
-          message: `${user.fullName} commented on ticket #${bugId}: "${excerpt}"`,
+          message: body
+            ? `${user.fullName} commented on ticket #${bugId}: "${excerpt}"`
+            : `${user.fullName} attached ${attachmentUrls.length} file(s) to ticket #${bugId}`,
         })),
         ...targets.mention.map((userId) => ({
           userId,

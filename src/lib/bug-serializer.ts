@@ -126,6 +126,7 @@ export function serializeComment(
       fullName: comment.author.fullName,
       role: comment.author.role as Role,
     },
+    attachmentUrls: parseAttachmentUrls(comment.attachmentUrls),
     mentions: comment.mentionedUserIds.flatMap((id) => {
       const user = usersById.get(id);
       return user ? [{ id: user.id, fullName: user.fullName }] : [];
