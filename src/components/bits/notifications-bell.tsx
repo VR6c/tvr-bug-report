@@ -13,6 +13,7 @@ import {
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
+import { RealtimeNotifications } from "@/components/bits/realtime-notifications";
 import { useMarkNotificationsRead, useNotifications } from "@/lib/queries";
 import { formatICT } from "@/lib/ict";
 import type { NotificationDTO } from "@/lib/types";
@@ -71,6 +72,8 @@ export function NotificationsBell() {
   const unreadCount = notifications.data?.unreadCount ?? 0;
 
   return (
+    <>
+    <RealtimeNotifications />
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
@@ -127,5 +130,6 @@ export function NotificationsBell() {
         </div>
       </PopoverContent>
     </Popover>
+    </>
   );
 }

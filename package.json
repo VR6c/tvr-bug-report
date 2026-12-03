@@ -25,6 +25,8 @@
     "@mdxeditor/editor": "^3.39.1",
     "@neon/config": "^1.14.15",
     "@neon/env": "^2.1.18",
+    "@neon/realtime": "^0.2.2",
+    "@neon/realtime-react": "^0.2.0",
     "@prisma/client": "^6.11.1",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",

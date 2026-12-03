@@ -3,6 +3,8 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({
   // Declare your Neon services here
   auth: false,
+  // Live notifications. List every origin the browser app runs on.
+  preview: { realtime: { allowedOrigins: ["http://localhost:3000"] } },
   buckets: {
     // "private" is the default; use "public_read" for anonymous reads
     uploads: { access: "private" },

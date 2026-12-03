@@ -3,6 +3,7 @@
  * All endpoints are relative (/api/...); auth rides on the httpOnly session cookie,
  * so plain fetch is enough. Errors always arrive as { "error": string }.
  */
+import type { SealedLiveQuery } from "@neon/realtime/client";
 import type {
   AuditLogDTO,
   BugListQuery,
@@ -12,6 +13,7 @@ import type {
   FeatureStatsDTO,
   ImportResultDTO,
   NotificationDTO,
+  NotificationLiveRow,
   Paginated,
   Role,
   SessionUser,
@@ -209,6 +211,9 @@ export const api = {
     return request<{ data: NotificationDTO[]; unreadCount: number }>(
       "/api/notifications",
     );
+  },
+  async sealNotificationsLive() {
+    return request<SealedLiveQuery<NotificationLiveRow>>("/api/notifications/live");
   },
   async markNotificationsRead() {
     return request<{ ok: true }>("/api/notifications/read", { method: "POST" });

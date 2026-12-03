@@ -287,3 +287,9 @@ export const XLSX_COLUMNS = [
   "Assignee",
   "Created At (UTC+7)",
 ] as const;
+
+/** Row shape of the sealed live notifications query (see lib/realtime.ts). */
+export interface NotificationLiveRow {
+  id: number;
+  isRead: boolean;
+}
