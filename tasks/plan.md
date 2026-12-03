@@ -74,3 +74,50 @@ See `tasks/todo.md` (Tasks 5-8).
 - Is `@Full Name` (with spaces) acceptable, or do you want short handles (`@asda`)? Handles need a unique `username` column on `User`, an admin UI field and a backfill; I recommend starting with full names.
 - Should mentioned users also be able to be notified on CLOSED tickets? (Proposed: yes, same as comments.)
 - Should email also be sent? (Proposed: no, in-app only, matching existing notifications.)
+
+---
+
+# Extension: attachments in comments (images, video, files)
+
+## Overview
+Let a comment carry attachments: a screenshot, a screen recording, a log or a PDF. The Comments card gets an attach button (plus paste-from-clipboard), shows chips for files being attached, and renders attachments under the comment with the same preview the ticket already uses (image lightbox, inline video, file link). A comment may be attachment-only.
+
+## Findings
+- Tickets already support attachments end to end, so this is mostly reuse:
+  - `api.uploadFile(file)` (`src/lib/api-client.ts`) uploads direct-to-storage via `POST /api/upload/sign`, falling back to the `POST /api/upload` proxy; both return `{ url: "/api/files/<uuid>.<ext>" }`.
+  - `src/lib/attachments.ts` holds the allowlist (png/jpg/gif/webp, pdf, txt/log/json/csv, zip, mp4/mov/webm), the 25 MB limit, and `attachmentUrlsSchema` / `isSafeAttachmentUrl`, which only accept URLs in exactly the shape the upload route returns (no external or arbitrary URLs).
+  - `GET /api/files/[name]` serves them to any signed-in user; images and video inline, everything else as a download (so HTML/SVG can never render inline).
+  - `AttachmentPreview` (`attachment-preview.tsx`) renders image / video / file link.
+  - `BugReport.attachmentUrls` is a JSON string array; `parseAttachmentUrls` in `bug-serializer.ts` reads it.
+- `bug-form.tsx` hardcodes the `accept=` list; it should come from `attachments.ts` so the two inputs cannot drift.
+- Comment POST currently requires a non-empty body (`min(1)`), so an attachment-only comment needs a schema change.
+- Ticket DELETE removes comment rows but never deletes stored blobs (same as ticket attachments today).
+- Large files: Vercel functions cap request bodies at 4.5 MB, so videos only work through the presigned direct upload, not the proxy fallback.
+
+## Architecture Decisions
+- **Store as `Comment.attachmentUrls String @default("[]")`** (JSON string array), mirroring `BugReport.attachmentUrls`, so `parseAttachmentUrls` and `attachmentUrlsSchema` are reused unchanged. Additive column; no new table.
+- **Reuse the existing upload pipeline and allowlist as is.** Comments accept exactly what tickets accept. No new endpoints.
+- **Cap at 5 attachments per comment** (`COMMENT_MAX_ATTACHMENTS`), 25 MB each, enforced server-side with the shared schema; tickets keep their cap of 20.
+- **Body optional when attachments exist.** The server requires `body` or at least one attachment; an empty body is stored as "".
+- **Upload on select, attach on post.** Files upload immediately (progress toast, like the ticket form) and their URLs are held in state until Post; removing a chip just drops the URL.
+- **Paste on the textarea only** (not document-level like the ticket form) so it cannot clash with the form's listener.
+- **Notifications unchanged**; the message excerpt falls back to "attached N file(s)" when the body is empty.
+
+## Task List
+See `tasks/todo.md` (Tasks 9-12).
+
+## Risks and Mitigations (attachments)
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Stale Prisma client in `next dev` after `db push` (hit this with mentions: `db.comment` undefined) | Med | Restart `npm run dev` after `db:push`; note it in the task |
+| Orphaned blobs (uploaded but never posted, or comment deleted) | Low | Same as ticket attachments today; documented, not fixed in v1 |
+| Any signed-in user can fetch any `/api/files/<uuid>` (not tied to a ticket) | Low | Unchanged policy; names are unguessable UUIDs |
+| Comment accepts a URL it did not upload | Med | `attachmentUrlsSchema` only allows `/api/files/<uuid>.<allowed ext>` |
+| Large video over the 4.5 MB proxy limit | Med | Rely on the presigned path; show the server error from `uploadFile` in a toast |
+| Upload still running when the user hits Post | Med | Disable Post while uploading |
+| `prisma db push` on the shared DB | Med | Additive column with default; test on a throwaway Neon branch first |
+
+## Open Questions
+- Is the current allowlist enough for "file"? Office documents (.docx, .xlsx, .pptx) are not allowed today. They could be added as download-only types for tickets and comments; I recommend adding them only if asked.
+- Should deleting a comment (or ticket) also delete its stored files? Proposed: no for v1, to match ticket behaviour.
+- Is 5 attachments per comment right?
