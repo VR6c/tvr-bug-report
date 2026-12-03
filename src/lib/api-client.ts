@@ -1,0 +1,233 @@
+/**
+ * BITS — typed API client.
+ * All endpoints are relative (/api/...); auth rides on the httpOnly session cookie,
+ * so plain fetch is enough. Errors always arrive as { "error": string }.
+ */
+import type {
+  AuditLogDTO,
+  BugListQuery,
+  BugPatchPayload,
+  BugReportDTO,
+  FeatureDTO,
+  FeatureStatsDTO,
+  ImportResultDTO,
+  NotificationDTO,
+  Paginated,
+  Role,
+  SessionUser,
+  StatsDTO,
+  UserDTO,
+} from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
+  const res = await fetch(path, {
+    ...init,
+    headers: isForm
+      ? init?.headers
+      : { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    // non-JSON body (should not happen for JSON endpoints)
+  }
+
+  if (!res.ok) {
+    const message =
+      (json as { error?: string } | null)?.error ?? `Request failed (${res.status})`;
+    throw new ApiError(message, res.status);
+  }
+  return json as T;
+}
+
+/** Build query string, skipping undefined / empty values; numbers are stringified. */
+function qs(params: Record<string, string | number | boolean | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const s = search.toString();
+  return s ? `?${s}` : "";
+}
+
+function bugQueryString(params: BugListQuery): string {
+  return qs({
+    search: params.search,
+    featureId: params.featureId,
+    classification: params.classification,
+    status: params.status,
+    clientName: params.clientName,
+    // dateFrom / dateTo are raw 'YYYY-MM-DD' ICT day strings — sent as-is.
+    dateFrom: params.dateFrom,
+    dateTo: params.dateTo,
+    reporterId: params.reporterId,
+    assigneeId: params.assigneeId,
+    sortBy: params.sortBy,
+    sortOrder: params.sortOrder,
+    page: params.page,
+    pageSize: params.pageSize,
+  });
+}
+
+export const api = {
+  /* --------------------------------- auth --------------------------------- */
+  async login(email: string, password: string) {
+    return request<{ user: SessionUser }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+  async logout() {
+    return request<{ ok: true }>("/api/auth/logout", { method: "POST" });
+  },
+  async me() {
+    return request<{ user: SessionUser }>("/api/auth/me");
+  },
+
+  /* --------------------------------- bugs --------------------------------- */
+  async listBugs(params: BugListQuery): Promise<Paginated<BugReportDTO>> {
+    return request(`/api/bugs${bugQueryString(params)}`);
+  },
+  async getBug(id: number) {
+    return request<{ bug: BugReportDTO; auditLogs: AuditLogDTO[] }>(
+      `/api/bugs/${id}`,
+    );
+  },
+  /** Per-feature aggregates for the "List Bug Report by Feature" view. */
+  async bugsByFeature() {
+    return request<{ data: FeatureStatsDTO[] }>("/api/bugs/by-feature");
+  },
+  async createBug(
+    payload: Omit<BugPatchPayload, "triageClassification" | "likelyCause" | "fixRequirement" | "workflowStatus" | "assigneeId">,
+  ) {
+    return request<{ bug: BugReportDTO }>("/api/bugs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  async patchBug(id: number, payload: BugPatchPayload) {
+    return request<{ bug: BugReportDTO }>(`/api/bugs/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+  async deleteBug(id: number) {
+    return request<{ ok: true }>(`/api/bugs/${id}`, { method: "DELETE" });
+  },
+
+  /* ------------------------------- features ------------------------------- */
+  async listFeatures() {
+    return request<{ data: FeatureDTO[] }>("/api/features");
+  },
+  async createFeature(name: string) {
+    return request<{ feature: FeatureDTO }>("/api/features", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  },
+  async updateFeature(id: number, patch: { name?: string; isActive?: boolean }) {
+    return request<{ feature: FeatureDTO }>(`/api/features/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+
+  /* --------------------------------- users -------------------------------- */
+  /**
+   * ADMIN receives full UserDTO[]; other roles receive active-only
+   * { id, fullName, role } entries — only id/fullName/role may be relied on there.
+   */
+  async listUsers() {
+    return request<{ data: UserDTO[] }>("/api/users");
+  },
+  async createUser(payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: Role;
+  }) {
+    return request<{ user: UserDTO }>("/api/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  async updateUser(
+    id: number,
+    patch: { fullName?: string; role?: Role; isActive?: boolean },
+  ) {
+    return request<{ user: UserDTO }>(`/api/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    });
+  },
+
+  /* ------------------------------ audit / stats ---------------------------- */
+  async listAuditLogs(params: {
+    bugReportId?: number;
+    page?: number;
+    pageSize?: number;
+  }): Promise<Paginated<AuditLogDTO>> {
+    return request(
+      `/api/audit-logs${qs({
+        bugReportId: params.bugReportId,
+        page: params.page,
+        pageSize: params.pageSize,
+      })}`,
+    );
+  },
+  async stats() {
+    return request<StatsDTO>("/api/stats");
+  },
+
+  /* ----------------------------- notifications ----------------------------- */
+  async listNotifications() {
+    return request<{ data: NotificationDTO[]; unreadCount: number }>(
+      "/api/notifications",
+    );
+  },
+  async markNotificationsRead() {
+    return request<{ ok: true }>("/api/notifications/read", { method: "POST" });
+  },
+
+  /* -------------------------------- uploads -------------------------------- */
+  async uploadFile(file: File) {
+    const form = new FormData();
+    form.set("file", file);
+    return request<{ url: string }>("/api/upload", { method: "POST", body: form });
+  },
+
+  /* ----------------------------- import / export --------------------------- */
+  /** Binary .xlsx download (ADMIN / PRODUCT_QA). Throws ApiError on JSON error bodies. */
+  async exportBugs(params: BugListQuery): Promise<Blob> {
+    const res = await fetch(`/api/export${bugQueryString(params)}`);
+    if (!res.ok) {
+      let message = `Request failed (${res.status})`;
+      try {
+        const json = (await res.json()) as { error?: string } | null;
+        if (json?.error) message = json.error;
+      } catch {
+        // not JSON
+      }
+      throw new ApiError(message, res.status);
+    }
+    return res.blob();
+  },
+  async importExcel(file: File): Promise<ImportResultDTO> {
+    const form = new FormData();
+    form.set("file", file);
+    return request<ImportResultDTO>("/api/import", { method: "POST", body: form });
+  },
+};

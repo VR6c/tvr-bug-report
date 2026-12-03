@@ -1,0 +1,101 @@
+// BITS - Bug & Issue Tracking System
+// Prisma schema (PostgreSQL).
+// NOTE: Role/classification/status enums are stored as validated strings
+// and attachmentUrls is stored as a JSON string array.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 4.1 users table
+model User {
+  id           Int      @id @default(autoincrement())
+  fullName     String   // VARCHAR(100)
+  email        String   @unique // VARCHAR(150)
+  passwordHash String   // VARCHAR(255)
+  // ENUM: REPORTER | PRODUCT_QA | DEVELOPER | ADMIN
+  role         String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  reportedBugs  BugReport[]     @relation("Reporter")
+  assignedBugs  BugReport[]     @relation("Assignee")
+  auditLogs     AuditLog[]
+  notifications Notification[]
+}
+
+// 4.2 features table (master lookup, admin-managed)
+model Feature {
+  id       Int     @id @default(autoincrement())
+  name     String  @unique // e.g. 'Leave', 'Check-in', 'Payroll'
+  isActive Boolean @default(true)
+
+  bugReports BugReport[]
+}
+
+// 4.3 bug_reports table (core entity). `id` maps directly to `No.` (1, 2, 3...)
+model BugReport {
+  id                   Int      @id @default(autoincrement())
+  featureId            Int
+  feature              Feature  @relation(fields: [featureId], references: [id])
+  screenName           String // e.g. 'Leave request form (Employee app)'
+  issueSummary         String
+  expectedBehavior     String
+  actualResult         String
+  // ENUM: PENDING | BUG | BY_DESIGN | NEED_INFO (default PENDING)
+  triageClassification String   @default("PENDING")
+  likelyCause          String?
+  fixRequirement       String?
+  clientName           String?
+  appVersion           String?
+  deviceOsInfo         String?
+  // JSON string array of file URLs (e.g. '["/api/files/xxx.png"]')
+  attachmentUrls       String   @default("[]")
+  occurredAt           DateTime // displayed / exported in ICT (UTC+7)
+  // ENUM: NEW | TRIAGED | IN_PROGRESS | READY_FOR_QA | CLOSED (default NEW)
+  workflowStatus       String   @default("NEW")
+  reporterId           Int
+  reporter             User     @relation("Reporter", fields: [reporterId], references: [id])
+  assigneeId           Int?
+  assignee             User?    @relation("Assignee", fields: [assigneeId], references: [id])
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  auditLogs AuditLog[]
+}
+
+// 4.4 audit_logs table - immutable trail for triage/cause/fix/status changes
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  bugReportId Int
+  bugReport   BugReport @relation(fields: [bugReportId], references: [id])
+  changedBy   Int
+  user        User     @relation(fields: [changedBy], references: [id])
+  fieldName   String
+  oldValue    String?
+  newValue    String?
+  changedAt   DateTime @default(now())
+
+  @@index([bugReportId])
+}
+
+// In-app notifications (Need info / Ready for QA / Assigned alerts)
+model Notification {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  bugReportId Int
+  message     String
+  // NEED_INFO | READY_FOR_QA | ASSIGNED
+  type        String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, isRead])
+}

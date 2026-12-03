@@ -1,0 +1,49 @@
+/**
+ * BITS — attachment policy shared by upload, download, bug routes and the UI.
+ * Only these types may be uploaded; the server decides the content type from
+ * the extension and never trusts the one the client sent.
+ */
+import { z } from "zod";
+
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+export const UPLOAD_CONTENT_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+  ".txt": "text/plain",
+  ".log": "text/plain",
+  ".json": "application/json",
+  ".zip": "application/zip",
+  ".csv": "text/csv",
+};
+
+/** Image types that are safe to render inline; everything else downloads. */
+const INLINE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
+
+export function extensionOf(fileName: string): string {
+  const match = fileName.match(/\.[A-Za-z0-9]{1,8}$/);
+  return match ? match[0].toLowerCase() : "";
+}
+
+export function isAllowedUploadExtension(ext: string): boolean {
+  return Object.prototype.hasOwnProperty.call(UPLOAD_CONTENT_TYPES, ext);
+}
+
+export function isInlineExtension(ext: string): boolean {
+  return INLINE_EXTENSIONS.has(ext);
+}
+
+/** Matches exactly what POST /api/upload returns. */
+const ATTACHMENT_URL_PATTERN = /^\/api\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,8}$/i;
+
+export function isSafeAttachmentUrl(url: string): boolean {
+  return ATTACHMENT_URL_PATTERN.test(url);
+}
+
+export const attachmentUrlsSchema = z
+  .array(z.string().refine(isSafeAttachmentUrl, "Attachment must be an uploaded file"))
+  .max(20, "At most 20 attachments");
