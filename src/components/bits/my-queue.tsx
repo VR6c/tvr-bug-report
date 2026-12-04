@@ -195,7 +195,7 @@ export function MyQueue({ user }: { user: SessionUser }) {
     return (
       <div className="grid gap-6 md:grid-cols-2">
         <Section
-          title="Pending triage"
+          title="Pending feedback"
           count={pendingTriage.data?.total ?? 0}
           isLoading={pendingTriage.isLoading}
           isEmpty={(pendingTriage.data?.data.length ?? 0) === 0}
@@ -237,7 +237,7 @@ export function MyQueue({ user }: { user: SessionUser }) {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <Section
-        title="Triage backlog"
+        title="Feedback backlog"
         count={pendingTriage.data?.total ?? 0}
         isLoading={pendingTriage.isLoading}
         isEmpty={(pendingTriage.data?.data.length ?? 0) === 0}

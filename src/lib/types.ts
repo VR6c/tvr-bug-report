@@ -28,7 +28,7 @@ export const TRIAGE_CLASSIFICATIONS: TriageClassification[] = [
 ];
 
 export const TRIAGE_LABELS: Record<TriageClassification, string> = {
-  PENDING: "Pending Triage",
+  PENDING: "Pending Feedback",
   BUG: "Bug",
   BY_DESIGN: "By design",
   NEED_INFO: "Need info",
@@ -232,13 +232,13 @@ export interface BugListQuery {
   reporterId?: number;
   assigneeId?: number;
   sortBy?:
-    | "id"
-    | "featureId"
-    | "screenName"
-    | "triageClassification"
-    | "workflowStatus"
-    | "occurredAt"
-    | "createdAt";
+  | "id"
+  | "featureId"
+  | "screenName"
+  | "triageClassification"
+  | "workflowStatus"
+  | "occurredAt"
+  | "createdAt";
   sortOrder?: "asc" | "desc";
 }
 
@@ -282,13 +282,12 @@ export interface ApiError {
 export const XLSX_COLUMNS = [
   "No.",
   "Feature",
-  "Screen (Portal)",
+  "Screen",
   "Issue",
   "Expected",
   "Result",
-  "Bug or by design",
-  "Likely cause",
-  "Fix requirement",
+  "Attachments",
+  "Attachment Preview",
   "Workflow Status",
   "Client Name",
   "App Version",

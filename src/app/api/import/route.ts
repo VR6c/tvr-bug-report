@@ -245,7 +245,7 @@ export async function POST(request: Request) {
       }
 
       /* --------------------------- Field mapping ---------------------------- */
-      const screenName = cellText(row, "Screen (Portal)") ?? "Unspecified screen";
+      const screenName = cellText(row, "Screen") ?? "Unspecified screen";
       const likelyCause = cellText(row, "Likely cause");
       const fixRequirement = cellText(row, "Fix requirement");
       const clientName = cellText(row, "Client Name");
@@ -256,7 +256,7 @@ export async function POST(request: Request) {
         TRIAGE_TEXT_MAP,
         cellText(row, "Bug or by design"),
         "PENDING",
-        (value) => `unrecognized classification '${value}' — defaulted to Pending Triage`,
+        (value) => `unrecognized classification '${value}' — defaulted to Pending Feedback`,
       );
       if (triage.warning) errors.push(`Row ${row.number}: ${triage.warning}`);
 
@@ -280,9 +280,9 @@ export async function POST(request: Request) {
       const existing =
         parsedNo !== null
           ? await db.bugReport.findUnique({
-              where: { id: parsedNo },
-              include: { feature: true },
-            })
+            where: { id: parsedNo },
+            include: { feature: true },
+          })
           : null;
 
       if (existing) {
@@ -301,7 +301,7 @@ export async function POST(request: Request) {
         };
 
         track("featureId", "Feature", existing.feature.name, featureName);
-        track("screenName", "Screen (Portal)", existing.screenName, screenName);
+        track("screenName", "Screen", existing.screenName, screenName);
         track("issueSummary", "Issue", existing.issueSummary, issue);
         track("expectedBehavior", "Expected", existing.expectedBehavior, expected);
         track("actualResult", "Result", existing.actualResult, result);

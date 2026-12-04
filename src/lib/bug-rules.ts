@@ -12,7 +12,7 @@ import {
 /** Humanized labels used for permission errors and audit trail rows. */
 export const FIELD_LABELS: Record<string, string> = {
   featureId: "Feature",
-  screenName: "Screen (Portal)",
+  screenName: "Screen",
   issueSummary: "Issue",
   expectedBehavior: "Expected",
   actualResult: "Result",

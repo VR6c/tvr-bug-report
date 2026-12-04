@@ -321,8 +321,12 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
 
   return (
     <section aria-label={`Bug reports for ${stats.name}`}>
-      {/* KPI chips */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* KPI chips — horizontal scroll on mobile, wrap from sm up */}
+      <div
+        className="scrollbar-thin -mx-1 mb-3 flex snap-x snap-proximity items-center gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible [&>*]:shrink-0 [&>*]:snap-start"
+        role="group"
+        aria-label="Summary and quick filters"
+      >
         <StatChip
           label="Total"
           count={stats.total}
@@ -373,8 +377,8 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
       </div>
 
       {/* Toolbar */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 basis-full sm:basis-auto sm:min-w-[200px] sm:flex-1 sm:max-w-xs">
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="relative col-span-2 min-w-0 sm:min-w-[200px] sm:max-w-xs sm:flex-1">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
@@ -392,7 +396,7 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
           value={classification ?? "all"}
           onValueChange={selectClassification}
         >
-          <SelectTrigger className="min-w-0 flex-1 sm:w-[170px] sm:flex-none" aria-label="Filter by classification">
+          <SelectTrigger className="w-full min-w-0 sm:w-[170px]" aria-label="Filter by classification">
             <SelectValue placeholder="Classification" />
           </SelectTrigger>
           <SelectContent>
@@ -409,7 +413,7 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
           value={status ?? "all"}
           onValueChange={selectStatus}
         >
-          <SelectTrigger className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" aria-label="Filter by status">
+          <SelectTrigger className="w-full min-w-0 sm:w-[150px]" aria-label="Filter by status">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -423,22 +427,86 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
         </Select>
 
         {isFiltered ? (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+            className="col-span-2 sm:col-span-1"
+          >
             <RotateCcw className="size-4" aria-hidden />
             Clear
           </Button>
         ) : null}
 
-        <div className="ml-auto">
-          <Button variant="outline" size="sm" onClick={openInGrid}>
+        <div className="col-span-2 sm:col-span-1 sm:ml-auto">
+          <Button variant="outline" size="sm" onClick={openInGrid} className="w-full sm:w-auto">
             <Table2 className="size-4" aria-hidden />
             Open in Bug Grid
           </Button>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="scrollbar-thin max-h-[480px] overflow-y-auto rounded-lg border">
+      {/* Mobile: card list */}
+      <ul className="space-y-2 md:hidden" aria-label="Bug reports">
+        {bugs.isLoading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <li key={i}>
+              <Skeleton className="h-28 rounded-lg" />
+            </li>
+          ))
+        ) : (bugs.data?.data.length ?? 0) === 0 ? (
+          <li className="rounded-lg border p-6 text-center">
+            {isFiltered ? (
+              <div className="flex flex-col items-center gap-2">
+                <ListFilter className="size-5 text-muted-foreground" aria-hidden />
+                <p className="text-sm text-muted-foreground">
+                  No reports match the current filters.
+                </p>
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  <RotateCcw className="size-4" aria-hidden />
+                  Clear filters
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No bug reports filed under {stats.name} yet.
+              </p>
+            )}
+          </li>
+        ) : (
+          bugs.data?.data.map((bug) => (
+            <li key={bug.id}>
+              <button
+                type="button"
+                onClick={() => setSelectedBugId(bug.id)}
+                aria-label={`Open ticket #${bug.id} details`}
+                className="w-full cursor-pointer rounded-lg border bg-card p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                    #{bug.id}
+                  </span>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <StatusBadge value={bug.workflowStatus} />
+                    <TriageBadge value={bug.triageClassification} />
+                  </div>
+                </div>
+                <p className="mt-1 line-clamp-2 text-sm font-medium">{bug.issueSummary}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {bug.screenName}
+                </p>
+                <p className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="truncate">{bug.assignee?.fullName ?? "Unassigned"}</span>
+                  <span className="shrink-0 tabular-nums">{formatICT(bug.occurredAt)}</span>
+                </p>
+              </button>
+            </li>
+          ))
+        )}
+      </ul>
+
+      {/* Desktop: table */}
+      <div className="scrollbar-thin hidden max-h-[480px] overflow-y-auto rounded-lg border md:block">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_var(--border)]">
             <TableRow>
@@ -451,7 +519,7 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
                 className="w-16"
               />
               <SortableTh
-                label="Screen (Portal)"
+                label="Screen"
                 field="screenName"
                 sortBy={sortBy}
                 sortOrder={sortOrder}
@@ -576,7 +644,7 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
       </div>
 
       {/* Pagination footer */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-3 flex flex-col-reverse items-center gap-2 sm:flex-row sm:justify-between">
         <p className="text-xs text-muted-foreground" aria-live="polite">
           {bugs.isLoading
             ? "Loading..."
@@ -607,14 +675,24 @@ export function ByFeatureView() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold sm:text-xl">Bug Reports by Feature</h1>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 text-lg font-semibold sm:text-xl">
+          {selectedStats ? (
+            <>
+              <span className="block truncate">{selectedStats.name}</span>
+              <span className="block text-xs font-normal text-muted-foreground">
+                Bug reports by feature
+              </span>
+            </>
+          ) : (
+            "Bug Reports by Feature"
+          )}
+        </h1>
         {selectedStats ? (
           <Button
             variant="ghost"
             size="sm"
+            className="shrink-0"
             onClick={() => setSelectedFeatureId(null)}
             aria-label="Back to all features overview"
           >
@@ -649,14 +727,14 @@ export function ByFeatureView() {
         <>
           {/* Chip bar — quick jump */}
           <div
-            className="scrollbar-thin flex flex-wrap items-center gap-2"
-            role="toolbar"
+            className="scrollbar-thin -mx-1 flex snap-x snap-proximity items-center gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible"
+            role="group"
             aria-label="Feature quick filters"
           >
             <Button
               variant={selectedFeatureId === null ? "default" : "outline"}
               size="sm"
-              className="h-8"
+              className="h-8 snap-start"
               onClick={() => setSelectedFeatureId(null)}
               aria-pressed={selectedFeatureId === null}
             >
@@ -673,11 +751,15 @@ export function ByFeatureView() {
                 key={s.id}
                 variant={selectedFeatureId === s.id ? "default" : "outline"}
                 size="sm"
-                className={cn("h-8", !s.isActive && "text-muted-foreground")}
+                className={cn(
+                  "h-8 snap-start",
+                  !s.isActive && "text-muted-foreground",
+                  s.total === 0 && selectedFeatureId !== s.id && "text-muted-foreground",
+                )}
                 onClick={() => setSelectedFeatureId(s.id)}
                 aria-pressed={selectedFeatureId === s.id}
               >
-                {s.name}
+                <span className="max-w-[12rem] truncate">{s.name}</span>
                 <Badge
                   variant="secondary"
                   className="ml-1 h-5 min-w-6 px-1 tabular-nums"

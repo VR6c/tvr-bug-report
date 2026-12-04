@@ -18,9 +18,12 @@ import {
   type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
+import { parseAttachmentUrls } from "@/lib/bug-serializer";
+import { getUploadsStorage } from "@/lib/storage";
 import {
   BUG_REPORT_SHEET_NAME,
   bugReportToRow,
+  embedAttachmentPreviews,
   configureSheet,
   styleDataRow,
   styleHeaderRow,
@@ -128,8 +131,14 @@ export async function GET(request: Request) {
     sheet.addRow([...XLSX_COLUMNS]);
     styleHeaderRow(sheet);
 
+    const storage = getUploadsStorage();
+    const load = async (name: string) => Buffer.from(await (await storage.download(name)).arrayBuffer());
+
     for (const bug of bugs) {
-      styleDataRow(sheet.addRow(bugReportToRow(bug)));
+      const attachmentUrls = parseAttachmentUrls(bug.attachmentUrls);
+      const row = sheet.addRow(bugReportToRow({ ...bug, attachmentUrls }));
+      styleDataRow(row);
+      await embedAttachmentPreviews(workbook, sheet, row.number, attachmentUrls, load);
     }
 
     configureSheet(sheet);

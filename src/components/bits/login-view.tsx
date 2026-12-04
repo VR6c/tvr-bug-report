@@ -63,7 +63,7 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
         </div>
         <div className="max-w-md space-y-4">
           <h2 className="text-3xl font-semibold leading-tight tracking-tight text-balance">
-            Log it. Triage it. Fix it. Verify it.
+            Log it. Feedback it. Fix it. Verify it.
           </h2>
           <p className="text-sm leading-relaxed text-primary-foreground/80">
             One shared grid for support, QA and engineering across Cambodia and Laos — with

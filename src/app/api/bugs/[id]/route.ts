@@ -220,7 +220,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (body.screenName !== undefined && body.screenName !== bug.screenName) {
       data.screenName = body.screenName;
       auditEntries.push({
-        fieldName: "Screen (Portal)",
+        fieldName: "Screen",
         oldValue: bug.screenName,
         newValue: body.screenName,
       });

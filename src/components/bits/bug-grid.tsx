@@ -4,7 +4,7 @@
  * BITS — Bug Grid: stats strip, filter bar and the color-coded 11-column grid
  * with a two-row header ("Reporter Submission" / "Environment & Workflow").
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -39,18 +45,16 @@ import {
 } from "@/components/bits/bug-grid-parts";
 import { StatusBadge } from "@/components/bits/badges";
 import { canExport, canManageStatus } from "@/components/bits/permissions";
-import type { SessionUser } from "@/lib/types";
+import type { BugReportDTO, SessionUser } from "@/lib/types";
 import {
-  TRIAGE_CLASSIFICATIONS,
-  TRIAGE_LABELS,
   WORKFLOW_LABELS,
   type BugListQuery,
-  type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
 import { useBugs, useFeatures, usePatchBug, useStats } from "@/lib/queries";
 import { api } from "@/lib/api-client";
 import { formatICT } from "@/lib/ict";
+import { loadReportItems, printBugReports } from "@/lib/print-bug-report";
 import { cn } from "@/lib/utils";
 import { useUiStore, type UiFilters } from "@/store/ui";
 import {
@@ -59,6 +63,8 @@ import {
   ArrowUpDown,
   BugOff,
   Download,
+  Loader2,
+  Printer,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -120,7 +126,7 @@ interface ColumnDef {
 const COLUMNS: ColumnDef[] = [
   { label: "No.", group: "reporter", sortKey: "id" },
   { label: "Feature", group: "reporter", sortKey: "featureId" },
-  { label: "Screen (Portal)", group: "reporter", sortKey: "screenName" },
+  { label: "Screen", group: "reporter", sortKey: "screenName" },
   { label: "Issue", group: "reporter" },
   { label: "Expected", group: "reporter" },
   { label: "Result", group: "reporter" },
@@ -133,6 +139,9 @@ const COLUMNS: ColumnDef[] = [
 
 const DASH = "—";
 
+/** "Print all" stops here so one print job stays within what a browser can lay out. */
+const PRINT_ALL_LIMIT = 100;
+
 /* ------------------------------- sub components ---------------------------- */
 
 function ColumnTh({
@@ -140,11 +149,14 @@ function ColumnTh({
   sortBy,
   sortOrder,
   onSort,
+  leading,
 }: {
   column: ColumnDef;
   sortBy: SortKey;
   sortOrder: "asc" | "desc";
   onSort: (key: SortKey) => void;
+  /** Rendered before the label (the select-all checkbox on the No. column). */
+  leading?: React.ReactNode;
 }) {
   const sortable = !!column.sortKey;
   const isActive = sortable && sortBy === column.sortKey;
@@ -167,19 +179,22 @@ function ColumnTh({
         column.sortKey === "id" && "sticky left-0 z-10 bg-group-reporter",
       )}
     >
-      {sortable && column.sortKey ? (
-        <button
-          type="button"
-          onClick={() => onSort(column.sortKey as SortKey)}
-          className="inline-flex items-center gap-1.5 text-white hover:opacity-90"
-          aria-label={`Sort by ${column.label}`}
-        >
-          {column.label}
-          <Icon className="size-3.5 opacity-80" aria-hidden />
-        </button>
-      ) : (
-        column.label
-      )}
+      <span className="inline-flex items-center gap-2">
+        {leading}
+        {sortable && column.sortKey ? (
+          <button
+            type="button"
+            onClick={() => onSort(column.sortKey as SortKey)}
+            className="inline-flex items-center gap-1.5 text-white hover:opacity-90"
+            aria-label={`Sort by ${column.label}`}
+          >
+            {column.label}
+            <Icon className="size-3.5 opacity-80" aria-hidden />
+          </button>
+        ) : (
+          column.label
+        )}
+      </span>
     </TableHead>
   );
 }
@@ -212,6 +227,10 @@ export function BugGrid({ user }: { user: SessionUser }) {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [exporting, setExporting] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  // Keeps whole tickets (not ids) so a selection survives paging and re-filtering.
+  const [selected, setSelected] = useState<Map<number, BugReportDTO>>(new Map());
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   const query: BugListQuery = {
     ...bugFiltersToQuery(filters),
@@ -248,6 +267,70 @@ export function BugGrid({ user }: { user: SessionUser }) {
       setExporting(false);
     }
   };
+
+  const pageBugs = data?.data ?? [];
+  const selectedOnPage = pageBugs.filter((b) => selected.has(b.id)).length;
+  const allOnPageSelected = pageBugs.length > 0 && selectedOnPage === pageBugs.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = selectedOnPage > 0 && !allOnPageSelected;
+    }
+  }, [selectedOnPage, allOnPageSelected]);
+
+  const setBugSelected = (bug: BugReportDTO, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (on) next.set(bug.id, bug);
+      else next.delete(bug.id);
+      return next;
+    });
+
+  const setPageSelected = (on: boolean) =>
+    setSelected((prev) => {
+      const next = new Map(prev);
+      for (const bug of pageBugs) {
+        if (on) next.set(bug.id, bug);
+        else next.delete(bug.id);
+      }
+      return next;
+    });
+
+  const runPrint = async (loadBugs: () => Promise<BugReportDTO[]>) => {
+    setPrinting(true);
+    try {
+      const bugsToPrint = await loadBugs();
+      if (bugsToPrint.length === 0) {
+        toast.info("No tickets to print");
+        return;
+      }
+      await printBugReports(await loadReportItems(bugsToPrint));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not open the print dialog");
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handlePrintSelected = () =>
+    runPrint(async () => [...selected.values()].sort((a, b) => a.id - b.id));
+
+  const handlePrintAll = () =>
+    runPrint(async () => {
+      const res = await api.listBugs({
+        ...bugFiltersToQuery(filters),
+        sortBy,
+        sortOrder,
+        page: 1,
+        pageSize: PRINT_ALL_LIMIT,
+      });
+      if (res.total > PRINT_ALL_LIMIT) {
+        toast.info(
+          `Printing the first ${PRINT_ALL_LIMIT} of ${res.total} tickets. Narrow the filters to print the rest.`,
+        );
+      }
+      return res.data;
+    });
 
   const noFilters =
     !filters.search &&
@@ -289,7 +372,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
       },
       {
         key: "pending",
-        label: "Pending Triage",
+        label: "Pending Feedback",
         value: stats.data?.pendingTriage,
         active: filters.classification === "PENDING",
         onClick: () => patchFilters({ classification: "PENDING", status: undefined }),
@@ -367,6 +450,33 @@ export function BugGrid({ user }: { user: SessionUser }) {
               </Badge>
             )}
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={printing}
+                aria-label="Print tickets as PDF"
+              >
+                {printing ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Printer className="size-4" aria-hidden />
+                )}
+                <span className="hidden sm:inline">{printing ? "Preparing..." : "Print"}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={selected.size === 0} onSelect={handlePrintSelected}>
+                Print selected ({selected.size})
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={total === 0} onSelect={handlePrintAll}>
+                Print all matching ({Math.min(total, PRINT_ALL_LIMIT)}
+                {total > PRINT_ALL_LIMIT ? ` of ${total}` : ""})
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {canExport(user) && (
             <Button
               variant="outline"
@@ -385,11 +495,11 @@ export function BugGrid({ user }: { user: SessionUser }) {
         <div
           id="grid-filters"
           className={cn(
-            "gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-12",
+            "grid-cols-2 gap-x-2 gap-y-3 border-t pt-3 lg:grid-cols-12 lg:items-end",
             showFilters ? "grid" : "hidden md:grid",
           )}
         >
-          <div className="lg:col-span-3">
+          <div className="col-span-2 sm:col-span-1 lg:col-span-3">
             <Select
               value={filters.featureId != null ? String(filters.featureId) : "all"}
               onValueChange={(v) =>
@@ -409,29 +519,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="lg:col-span-3">
-            <Select
-              value={filters.classification ?? "all"}
-              onValueChange={(v) =>
-                patchFilters({
-                  classification: v === "all" ? undefined : (v as TriageClassification),
-                })
-              }
-            >
-              <SelectTrigger className="w-full" aria-label="Filter by triage classification">
-                <SelectValue placeholder="All triage" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All triage</SelectItem>
-                {TRIAGE_CLASSIFICATIONS.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {TRIAGE_LABELS[c]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="lg:col-span-3">
+          <div className="col-span-2 sm:col-span-1 lg:col-span-2">
             <Select
               value={filters.status ?? "all"}
               onValueChange={(v) =>
@@ -453,7 +541,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="lg:col-span-3">
+          <div className="col-span-2 sm:col-span-1 lg:col-span-2">
             <Input
               value={clientInput}
               onChange={(e) => setClientInput(e.target.value)}
@@ -461,44 +549,42 @@ export function BugGrid({ user }: { user: SessionUser }) {
               aria-label="Filter by client name"
             />
           </div>
-
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-12">
-            <div className="flex items-center gap-2">
-              <label htmlFor="filter-date-from" className="text-xs font-medium text-muted-foreground">
-                From
-              </label>
-              <Input
-                id="filter-date-from"
-                type="date"
-                value={filters.dateFrom}
-                onChange={(e) => patchFilters({ dateFrom: e.target.value })}
-                aria-label="From date (ICT)"
-                className="w-auto"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <label htmlFor="filter-date-to" className="text-xs font-medium text-muted-foreground">
-                To
-              </label>
-              <Input
-                id="filter-date-to"
-                type="date"
-                value={filters.dateTo}
-                onChange={(e) => patchFilters({ dateTo: e.target.value })}
-                aria-label="To date (ICT)"
-                className="w-auto"
-              />
-            </div>
+          <div className="col-span-1 space-y-1 lg:col-span-2">
+            <label htmlFor="filter-date-from" className="text-xs font-medium text-muted-foreground">
+              From
+            </label>
+            <Input
+              id="filter-date-from"
+              type="date"
+              value={filters.dateFrom}
+              onChange={(e) => patchFilters({ dateFrom: e.target.value })}
+              aria-label="From date (ICT)"
+            />
+          </div>
+          <div className="col-span-1 space-y-1 lg:col-span-2">
+            <label htmlFor="filter-date-to" className="text-xs font-medium text-muted-foreground">
+              To
+            </label>
+            <Input
+              id="filter-date-to"
+              type="date"
+              value={filters.dateTo}
+              onChange={(e) => patchFilters({ dateTo: e.target.value })}
+              aria-label="To date (ICT)"
+            />
+          </div>
+          <div className="col-span-2 sm:col-span-1 sm:col-start-2 lg:col-span-1 lg:col-start-auto">
             <Button
               variant="ghost"
               size="sm"
-              className="ml-auto h-9"
+              className="h-9 w-full"
               onClick={clearAll}
               disabled={noFilters}
               aria-label="Clear all filters"
+              title="Clear all filters"
             >
               <RotateCcw className="size-4" aria-hidden />
-              Clear
+              <span className="lg:sr-only">Clear</span>
             </Button>
           </div>
         </div>
@@ -507,7 +593,22 @@ export function BugGrid({ user }: { user: SessionUser }) {
       {/* Grid card */}
       <Card className="gap-4 p-4 sm:p-6">
         <CardHeader className="px-0">
-          <CardTitle className="text-base">Bug reports</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">Bug reports</CardTitle>
+            {selected.size > 0 && (
+              <div className="flex items-center gap-2 text-sm" aria-live="polite">
+                <span className="text-muted-foreground">{selected.size} selected</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8"
+                  onClick={() => setSelected(new Map())}
+                >
+                  Clear selection
+                </Button>
+              </div>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="px-0">
           {bugs.isError && (
@@ -543,10 +644,9 @@ export function BugGrid({ user }: { user: SessionUser }) {
                   key={bug.id}
                   bug={bug}
                   user={user}
+                  selected={selected.has(bug.id)}
+                  onSelectedChange={(on) => setBugSelected(bug, on)}
                   onOpen={() => setSelectedBugId(bug.id)}
-                  onTriage={(v) =>
-                    patchBug.mutate({ id: bug.id, data: { triageClassification: v } })
-                  }
                   onStatus={(v) =>
                     patchBug.mutate({ id: bug.id, data: { workflowStatus: v } })
                   }
@@ -584,6 +684,19 @@ export function BugGrid({ user }: { user: SessionUser }) {
                       sortBy={sortBy}
                       sortOrder={sortOrder}
                       onSort={toggleSort}
+                      leading={
+                        column.sortKey === "id" ? (
+                          <input
+                            ref={selectAllRef}
+                            type="checkbox"
+                            checked={allOnPageSelected}
+                            disabled={pageBugs.length === 0}
+                            onChange={(e) => setPageSelected(e.target.checked)}
+                            aria-label="Select all tickets on this page"
+                            className="size-4 cursor-pointer accent-white"
+                          />
+                        ) : undefined
+                      }
                     />
                   ))}
                 </TableRow>
@@ -635,7 +748,18 @@ export function BugGrid({ user }: { user: SessionUser }) {
                         className="group/row cursor-pointer"
                       >
                         <TableCell className="sticky left-0 z-[1] w-16 bg-card px-3 py-2 font-mono font-semibold group-hover/row:bg-muted">
-                          #{bug.id}
+                          <span className="inline-flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(bug.id)}
+                              onChange={(e) => setBugSelected(bug, e.target.checked)}
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              aria-label={`Select ticket #${bug.id}`}
+                              className="size-4 cursor-pointer accent-primary"
+                            />
+                            #{bug.id}
+                          </span>
                         </TableCell>
                         <TableCell className="px-3 py-2">
                           <Badge variant="outline" className="max-w-[150px]" title={bug.feature.name}>

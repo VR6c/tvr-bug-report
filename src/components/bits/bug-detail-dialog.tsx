@@ -47,6 +47,7 @@ import {
 } from "@/components/bits/permissions";
 import { useBug, useDeleteBug, useMe, usePatchBug, useUsers } from "@/lib/queries";
 import { formatICTSeconds } from "@/lib/ict";
+import { loadReportItems, printBugReports } from "@/lib/print-bug-report";
 import {
   ALLOWED_STATUS_TRANSITIONS,
   WORKFLOW_STATUSES,
@@ -57,7 +58,9 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
+  Loader2,
   Pencil,
+  Printer,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -87,6 +90,7 @@ export function BugDetailDialog() {
   const isClosed = bug?.workflowStatus === "DONE_PRODUCTION";
 
   const [editOpen, setEditOpen] = useState(false);
+  const [printing, setPrinting] = useState(false);
 
   // ADMIN keeps full access on closed tickets.
   const isAdmin = user?.role === "ADMIN";
@@ -115,6 +119,18 @@ export function BugDetailDialog() {
         setSelectedBugId(null);
       },
     });
+  };
+
+  const handlePrint = async () => {
+    if (!bug) return;
+    setPrinting(true);
+    try {
+      await printBugReports(await loadReportItems([bug]));
+    } catch {
+      toast.error("Could not open the print dialog");
+    } finally {
+      setPrinting(false);
+    }
   };
 
   const savePatch = (data: Parameters<typeof patchBug.mutate>[0]["data"]) => {
@@ -211,17 +227,33 @@ export function BugDetailDialog() {
               <CardHeader className="px-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-sm">Description</CardTitle>
-                  {user && canEditReporterFields(user, bug) && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
                       className="h-9"
-                      onClick={() => setEditOpen(true)}
+                      disabled={printing}
+                      onClick={handlePrint}
                     >
-                      <Pencil className="size-4" aria-hidden />
-                      Edit report
+                      {printing ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden />
+                      ) : (
+                        <Printer className="size-4" aria-hidden />
+                      )}
+                      Print PDF
                     </Button>
-                  )}
+                    {user && canEditReporterFields(user, bug) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9"
+                        onClick={() => setEditOpen(true)}
+                      >
+                        <Pencil className="size-4" aria-hidden />
+                        Edit report
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 px-0">

@@ -51,7 +51,7 @@ import { toast } from "sonner";
 
 const MAX_FILE_BYTES = MAX_UPLOAD_BYTES;
 
-/* Split a stored "Screen (Portal)" value back into base name + portal. */
+/* Split a stored "Screen" value back into base name + portal. */
 function splitScreenPortal(stored: string): { base: string; portal: Portal } {
   for (const portal of PORTALS) {
     if (portal !== "Other" && stored.endsWith(` (${portal})`)) {
@@ -313,7 +313,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
         <CardDescription>
           {mode === "create"
             ? "Fill in what happened, what you expected, and where it happened."
-            : "Update the report fields. Triage and workflow are managed by reviewers."}
+            : "Update the report fields. Feedback and workflow are managed by reviewers."}
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">

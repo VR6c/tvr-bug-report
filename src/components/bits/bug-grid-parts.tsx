@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * BITS — presentational pieces of the Bug Grid: stat tiles, inline triage /
- * status editors and the small-screen ticket card.
+ * BITS — presentational pieces of the Bug Grid: stat tiles, inline
+ * status editor and the small-screen ticket card.
  */
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,17 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { StatusBadge, TriageBadge } from "@/components/bits/badges";
-import { canManageStatus, canTriage } from "@/components/bits/permissions";
+import { StatusBadge } from "@/components/bits/badges";
+import { canManageStatus } from "@/components/bits/permissions";
 import {
   ALLOWED_STATUS_TRANSITIONS,
-  TRIAGE_CLASSIFICATIONS,
-  TRIAGE_LABELS,
   WORKFLOW_LABELS,
   WORKFLOW_STATUSES,
   type BugReportDTO,
   type SessionUser,
-  type TriageClassification,
   type WorkflowStatus,
 } from "@/lib/types";
 import { formatICT } from "@/lib/ict";
@@ -84,41 +81,6 @@ export function StatCard({
   );
 }
 
-export function InlineTriageSelect({
-  bug,
-  onChange,
-  className,
-}: {
-  bug: BugReportDTO;
-  onChange: (value: TriageClassification) => void;
-  className?: string;
-}) {
-  return (
-    // stopPropagation keeps row click / Enter from opening the detail dialog
-    <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <Select
-        value={bug.triageClassification}
-        onValueChange={(v) => onChange(v as TriageClassification)}
-      >
-        <SelectTrigger
-          size="sm"
-          className={cn("h-8 w-full text-xs sm:w-[130px] lg:h-7", className)}
-          aria-label={`Triage classification for ticket #${bug.id}`}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {TRIAGE_CLASSIFICATIONS.map((c) => (
-            <SelectItem key={c} value={c} className="text-xs">
-              {TRIAGE_LABELS[c]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 export function InlineStatusSelect({
   bug,
   onChange,
@@ -174,26 +136,34 @@ export function BugCard({
   bug,
   user,
   onOpen,
-  onTriage,
   onStatus,
+  selected,
+  onSelectedChange,
 }: {
   bug: BugReportDTO;
   user: SessionUser;
+  selected: boolean;
+  onSelectedChange: (selected: boolean) => void;
   onOpen: () => void;
-  onTriage: (v: TriageClassification) => void;
   onStatus: (v: WorkflowStatus) => void;
 }) {
-  const triageEditable = canTriage(user);
   const statusEditable = canManageStatus(user);
   return (
-    <li className="flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-sm">
+    <li className="relative flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-sm">
+      <input
+        type="checkbox"
+        checked={selected}
+        onChange={(e) => onSelectedChange(e.target.checked)}
+        aria-label={`Select ticket #${bug.id}`}
+        className="absolute left-3 top-3.5 size-4 cursor-pointer accent-primary sm:left-4 sm:top-5"
+      />
       <button
         type="button"
         onClick={onOpen}
         aria-label={`Open ticket #${bug.id}: ${bug.issueSummary}`}
         className="flex flex-1 flex-col gap-2 p-3 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-4"
       >
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 pl-7">
           <span className="font-mono text-sm font-semibold">#{bug.id}</span>
           <Badge variant="outline" className="min-w-0 max-w-[180px]" title={bug.feature.name}>
             <span className="min-w-0 truncate">{bug.feature.name}</span>
@@ -214,14 +184,7 @@ export function BugCard({
           {bug.assignee ? ` → ${bug.assignee.fullName}` : ""}
         </span>
       </button>
-      <div className="grid grid-cols-2 gap-3 border-t bg-muted/30 px-3 py-2.5 sm:px-4">
-        <CardField label="Triage">
-          {triageEditable ? (
-            <InlineTriageSelect bug={bug} onChange={onTriage} className="sm:w-full lg:h-8" />
-          ) : (
-            <TriageBadge value={bug.triageClassification} />
-          )}
-        </CardField>
+      <div className="grid grid-cols-1 gap-3 border-t bg-muted/30 px-3 py-2.5 sm:px-4">
         <CardField label="Status">
           {statusEditable ? (
             <InlineStatusSelect

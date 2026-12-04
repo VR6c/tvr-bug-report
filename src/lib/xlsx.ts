@@ -10,12 +10,11 @@
 import ExcelJS from "exceljs";
 import { formatICT } from "./ict";
 import {
-  TRIAGE_LABELS,
   WORKFLOW_LABELS,
   XLSX_COLUMNS,
-  type TriageClassification,
   type WorkflowStatus,
 } from "./types";
+import { attachmentName, extensionOf } from "./attachments";
 
 /* ------------------------------- Constants -------------------------------- */
 
@@ -33,30 +32,28 @@ export const XLSX_COL = {
   ISSUE: 4,
   EXPECTED: 5,
   RESULT: 6,
-  TRIAGE: 7,
-  LIKELY_CAUSE: 8,
-  FIX_REQUIREMENT: 9,
-  WORKFLOW: 10,
-  CLIENT_NAME: 11,
-  APP_VERSION: 12,
-  DEVICE_OS: 13,
-  OCCURRED_AT: 14,
-  REPORTER: 15,
-  ASSIGNEE: 16,
-  CREATED_AT: 17,
+  ATTACHMENTS: 7,
+  ATTACHMENT_PREVIEW: 8,
+  WORKFLOW: 9,
+  CLIENT_NAME: 10,
+  APP_VERSION: 11,
+  DEVICE_OS: 12,
+  OCCURRED_AT: 13,
+  REPORTER: 14,
+  ASSIGNEE: 15,
+  CREATED_AT: 16,
 } as const;
 
 /** Sensible column widths, index 0 = column "A" (No.). */
 export const XLSX_COLUMN_WIDTHS: number[] = [
   6,  // No.
   14, // Feature
-  32, // Screen (Portal)
+  32, // Screen
   46, // Issue
   46, // Expected
   46, // Result
-  15, // Bug or by design
-  46, // Likely cause
-  46, // Fix requirement
+  30, // Attachments
+  60, // Attachment Preview
   15, // Workflow Status
   16, // Client Name
   11, // App Version
@@ -72,20 +69,19 @@ export const WRAP_TEXT_COLUMNS: number[] = [
   XLSX_COL.ISSUE,
   XLSX_COL.EXPECTED,
   XLSX_COL.RESULT,
-  XLSX_COL.LIKELY_CAUSE,
-  XLSX_COL.FIX_REQUIREMENT,
+  XLSX_COL.ATTACHMENTS,
 ];
 
 /* --------------------- FR-04.1 header color coding ------------------------ */
 
 const HEADER_BLUE = "FF4472C4"; // Reporter submission group: No. -> Result (cols 1-6)
-const HEADER_GREEN = "FF70AD47"; // Triage & engineering group: Bug or by design -> Fix requirement (cols 7-9)
-const HEADER_GRAY = "FF595959"; // Neutral workflow / metadata group (cols 10-17)
+const HEADER_GREEN = "FF70AD47"; // Attachment group: Attachments -> Attachment Preview (cols 7-8)
+const HEADER_GRAY = "FF595959"; // Neutral workflow / metadata group (cols 9-16)
 
 /** Header fill color (ARGB) for a 1-based column number. */
 export function headerFillArgb(columnNumber: number): string {
   if (columnNumber <= 6) return HEADER_BLUE;
-  if (columnNumber <= 9) return HEADER_GREEN;
+  if (columnNumber <= 8) return HEADER_GREEN;
   return HEADER_GRAY;
 }
 
@@ -148,9 +144,7 @@ export interface BugReportRowSource {
   issueSummary: string;
   expectedBehavior: string;
   actualResult: string;
-  triageClassification: string;
-  likelyCause: string | null;
-  fixRequirement: string | null;
+  attachmentUrls: string[];
   workflowStatus: string;
   clientName: string | null;
   appVersion: string | null;
@@ -163,8 +157,9 @@ export interface BugReportRowSource {
 
 /**
  * Map a BugReport record to the flat cell values array in XLSX_COLUMNS order.
- * Enum values are rendered with the user-facing labels ("Pending Triage",
- * "Ready for QA", ...). Timestamps are rendered as ICT (UTC+7) strings (NFR-04).
+ * Attachments are listed by file name (the preview cell is filled
+ * separately with embedded images). Enum values are rendered with the
+ * user-facing labels ("Ready for QA", ...). Timestamps are rendered as ICT (UTC+7) strings (NFR-04).
  */
 export function bugReportToRow(bug: BugReportRowSource): string[] {
   return [
@@ -174,9 +169,8 @@ export function bugReportToRow(bug: BugReportRowSource): string[] {
     bug.issueSummary ?? "",
     bug.expectedBehavior ?? "",
     bug.actualResult ?? "",
-    TRIAGE_LABELS[bug.triageClassification as TriageClassification] ?? bug.triageClassification,
-    bug.likelyCause ?? "",
-    bug.fixRequirement ?? "",
+    bug.attachmentUrls.map(attachmentName).join("\n"),
+    "",
     WORKFLOW_LABELS[bug.workflowStatus as WorkflowStatus] ?? bug.workflowStatus,
     bug.clientName ?? "",
     bug.appVersion ?? "",
@@ -241,4 +235,92 @@ export function configureSheet(sheet: ExcelJS.Worksheet): void {
     from: { row: 1, column: 1 },
     to: { row: 1, column: XLSX_COLUMNS.length },
   };
+}
+
+/* --------------------------- Attachment previews --------------------------- */
+
+/** Image types ExcelJS can embed, keyed by file extension. */
+const EMBEDDABLE_IMAGES: Record<string, "png" | "jpeg" | "gif"> = {
+  ".png": "png",
+  ".jpg": "jpeg",
+  ".jpeg": "jpeg",
+  ".gif": "gif",
+};
+
+const PREVIEW_HEIGHT_PX = 90;
+const PREVIEW_GAP_PX = 6;
+const MAX_PREVIEWS_PER_ROW = 3;
+const MAX_PREVIEW_BYTES = 5 * 1024 * 1024;
+
+/** Read pixel dimensions from a PNG / GIF / JPEG header; null when unreadable. */
+function imageSize(buf: Buffer): { width: number; height: number } | null {
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (buf.length > 10 && buf.toString("ascii", 0, 3) === "GIF") {
+    return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  }
+  if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 9 < buf.length) {
+      if (buf[offset] !== 0xff) return null;
+      const marker = buf[offset + 1];
+      // SOF0..SOF15 except DHT (C4), JPG (C8) and DAC (CC) carry the frame size.
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { height: buf.readUInt16BE(offset + 5), width: buf.readUInt16BE(offset + 7) };
+      }
+      offset += 2 + buf.readUInt16BE(offset + 2);
+    }
+  }
+  return null;
+}
+
+/**
+ * Embed up to MAX_PREVIEWS_PER_ROW image attachments side by side in the
+ * "Attachment Preview" cell of `rowNumber`, growing the row to fit. Files that
+ * are not embeddable images, too large, or fail to download are skipped (they
+ * still appear by name in the Attachments column).
+ */
+export async function embedAttachmentPreviews(
+  workbook: ExcelJS.Workbook,
+  sheet: ExcelJS.Worksheet,
+  rowNumber: number,
+  urls: string[],
+  load: (fileName: string) => Promise<Buffer>,
+): Promise<void> {
+  const images = urls.filter((url) => extensionOf(url) in EMBEDDABLE_IMAGES);
+  let left = 0;
+  let placed = 0;
+  for (const url of images) {
+    if (placed >= MAX_PREVIEWS_PER_ROW) break;
+    try {
+      const data = await load(url.split("/").pop() ?? "");
+      if (data.length > MAX_PREVIEW_BYTES) continue;
+      const size = imageSize(data);
+      if (!size || size.height === 0) continue;
+      const width = Math.round((size.width / size.height) * PREVIEW_HEIGHT_PX);
+      const imageId = workbook.addImage({
+        // ExcelJS types its buffer as the legacy Node Buffer.
+        buffer: data as unknown as ExcelJS.Buffer,
+        extension: EMBEDDABLE_IMAGES[extensionOf(url)],
+      });
+      sheet.addImage(imageId, {
+        // Column index is 0-based; offsets in pixels via fractional col/row.
+        tl: { col: XLSX_COL.ATTACHMENT_PREVIEW - 1 + left / (XLSX_COLUMN_WIDTHS[XLSX_COL.ATTACHMENT_PREVIEW - 1] * 7), row: rowNumber - 1 + 0.03 },
+        ext: { width, height: PREVIEW_HEIGHT_PX },
+        editAs: "oneCell",
+      });
+      left += width + PREVIEW_GAP_PX;
+      placed++;
+    } catch {
+      // Missing or unreadable file: leave it out of the preview.
+    }
+  }
+  if (placed > 0) {
+    // Row height is in points (1px = 0.75pt).
+    sheet.getRow(rowNumber).height = Math.max(
+      sheet.getRow(rowNumber).height ?? 0,
+      (PREVIEW_HEIGHT_PX + 8) * 0.75,
+    );
+  }
 }
