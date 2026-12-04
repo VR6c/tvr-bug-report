@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
   ROLE_LABELS,
-  TRIAGE_LABELS,
   WORKFLOW_LABELS,
   type Role,
   type TriageClassification,
@@ -27,23 +26,6 @@ export const TRIAGE_STYLES: Record<TriageClassification, string> = {
   BY_DESIGN: SOFT.neutral,
   NEED_INFO: SOFT.info,
 };
-
-export function TriageBadge({
-  value,
-  className,
-}: {
-  value: TriageClassification;
-  className?: string;
-}) {
-  return (
-    <Badge
-      variant="outline"
-      className={cn("border", TRIAGE_STYLES[value], className)}
-    >
-      {TRIAGE_LABELS[value]}
-    </Badge>
-  );
-}
 
 export const STATUS_STYLES: Record<WorkflowStatus, string> = {
   BLOCK: SOFT.danger,

@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AttachmentPreview } from "@/components/bits/attachment-preview";
-import { RoleBadge, StatusBadge, TriageBadge } from "@/components/bits/badges";
+import { RoleBadge, StatusBadge } from "@/components/bits/badges";
 import { BugForm } from "@/components/bits/bug-form";
 import { CommentsCard } from "@/components/bits/comments-card";
 import {
@@ -157,7 +157,6 @@ export function BugDetailDialog() {
             Ticket #{selectedBugId}
             {bug && (
               <>
-                <TriageBadge value={bug.triageClassification} />
                 <StatusBadge value={bug.workflowStatus} />
               </>
             )}

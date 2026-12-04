@@ -37,7 +37,6 @@ import {
   STATUS_STYLES,
   StatusBadge,
   TRIAGE_STYLES,
-  TriageBadge,
 } from "@/components/bits/badges";
 import { formatICT } from "@/lib/ict";
 import { useBugs, useFeatureBreakdown } from "@/lib/queries";
@@ -495,7 +494,6 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
                   </span>
                   <div className="flex flex-wrap justify-end gap-1">
                     <StatusBadge value={bug.workflowStatus} />
-                    <TriageBadge value={bug.triageClassification} />
                   </div>
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm font-medium">{bug.issueSummary}</p>
@@ -535,14 +533,6 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
               />
               <TableHead className="min-w-[220px]">Issue summary</TableHead>
               <SortableTh
-                label="Bug or by design"
-                field="triageClassification"
-                sortBy={sortBy}
-                sortOrder={sortOrder}
-                onSort={onSort}
-                className="min-w-[130px]"
-              />
-              <SortableTh
                 label="Status"
                 field="workflowStatus"
                 sortBy={sortBy}
@@ -569,7 +559,7 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
             {bugs.isLoading ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 8 }).map((__, j) => (
+                  {Array.from({ length: 7 }).map((__, j) => (
                     <TableCell key={j}>
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
@@ -578,7 +568,7 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
               ))
             ) : (bugs.data?.data.length ?? 0) === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-32 text-center">
+                <TableCell colSpan={7} className="h-32 text-center">
                   {isFiltered ? (
                     <div className="flex flex-col items-center gap-2">
                       <ListFilter className="size-5 text-muted-foreground" aria-hidden />
@@ -615,9 +605,6 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
                     <span className="block truncate" title={bug.issueSummary}>
                       {bug.issueSummary}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <TriageBadge value={bug.triageClassification} />
                   </TableCell>
                   <TableCell>
                     <StatusBadge value={bug.workflowStatus} />

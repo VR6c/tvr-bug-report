@@ -8,7 +8,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StatusBadge, TriageBadge } from "@/components/bits/badges";
+import { StatusBadge } from "@/components/bits/badges";
 import type { SessionUser } from "@/lib/types";
 import type { BugReportDTO } from "@/lib/types";
 import { useBugs } from "@/lib/queries";
@@ -39,7 +39,6 @@ function TicketCard({ bug }: { bug: BugReportDTO }) {
           <span className="min-w-0 truncate">{bug.feature.name}</span>
         </Badge>
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <TriageBadge value={bug.triageClassification} />
           <StatusBadge value={bug.workflowStatus} />
         </span>
       </div>
