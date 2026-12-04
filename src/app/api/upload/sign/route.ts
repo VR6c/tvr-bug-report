@@ -17,6 +17,7 @@ import {
   isAllowedUploadExtension,
 } from "@/lib/attachments";
 import { FilesError, getUploadsStorage } from "@/lib/storage";
+import { limitUser } from "@/lib/rate-limit-db";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   try {
     const ctx = await requireUser();
     if ("response" in ctx) return ctx.response;
+    const limited = await limitUser("upload", ctx.user.id, 60, 10 * 60_000);
+    if (limited) return limited;
 
     let raw: unknown;
     try {

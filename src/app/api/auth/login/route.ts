@@ -4,18 +4,19 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { SESSION_COOKIE, createSessionToken, forbidden, serverError, sessionCookieOptions, unauthorized, verifyPassword } from "@/lib/auth";
-import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { SESSION_COOKIE, burnPasswordCheck, createSessionToken, forbidden, serverError, sessionCookieOptions, unauthorized, verifyPassword } from "@/lib/auth";
+import { clearRateLimit, clientIp, consumeRateLimit, tooManyRequests } from "@/lib/rate-limit-db";
 import type { Role } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const MAX_ATTEMPTS = 8;
+// Attempts per window. The strict cap is per (IP, email) pair so a stranger
+// can't lock a user out from elsewhere; the wider IP and email caps still stop
+// password spraying and distributed guessing against one account.
+const PAIR_MAX_ATTEMPTS = 8;
+const IP_MAX_ATTEMPTS = 30;
+const EMAIL_MAX_ATTEMPTS = 40;
 const WINDOW_MS = 15 * 60 * 1000;
-
-function clientIp(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-}
 
 const loginSchema = z.object({
   email: z.email("A valid email is required"),
@@ -41,20 +42,25 @@ export async function POST(request: Request) {
 
     const email = parsed.data.email.trim().toLowerCase();
 
-    const ipKey = `login:ip:${clientIp(request)}`;
-    const emailKey = `login:email:${email}`;
-    const ipLimit = checkRateLimit(ipKey, MAX_ATTEMPTS * 3, WINDOW_MS);
-    const emailLimit = checkRateLimit(emailKey, MAX_ATTEMPTS, WINDOW_MS);
-    if (!ipLimit.allowed || !emailLimit.allowed) {
-      const retryAfter = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
-      return NextResponse.json(
-        { error: "Too many sign-in attempts. Try again later." },
-        { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    const ip = clientIp(request);
+    const pairKey = `login:pair:${ip}:${email}`;
+    const [ipLimit, emailLimit, pairLimit] = await Promise.all([
+      consumeRateLimit(`login:ip:${ip}`, IP_MAX_ATTEMPTS, WINDOW_MS),
+      consumeRateLimit(`login:email:${email}`, EMAIL_MAX_ATTEMPTS, WINDOW_MS),
+      consumeRateLimit(pairKey, PAIR_MAX_ATTEMPTS, WINDOW_MS),
+    ]);
+    if (!ipLimit.allowed || !emailLimit.allowed || !pairLimit.allowed) {
+      const retryAfter = Math.max(
+        ...[ipLimit, emailLimit, pairLimit].filter((l) => !l.allowed).map((l) => l.retryAfterSeconds),
       );
+      return tooManyRequests(retryAfter, "Too many sign-in attempts. Try again later.");
     }
 
     const user = await db.user.findUnique({ where: { email } });
-    if (!user) return unauthorized("Invalid email or password");
+    if (!user) {
+      await burnPasswordCheck(parsed.data.password);
+      return unauthorized("Invalid email or password");
+    }
 
     const passwordOk = await verifyPassword(parsed.data.password, user.passwordHash);
     if (!passwordOk) return unauthorized("Invalid email or password");
@@ -63,7 +69,7 @@ export async function POST(request: Request) {
       return forbidden("Account is deactivated. Contact your administrator.");
     }
 
-    resetRateLimit(emailKey);
+    await clearRateLimit(pairKey);
 
     const sessionUser = {
       id: user.id,

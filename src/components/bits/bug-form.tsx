@@ -305,7 +305,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
   };
 
   return (
-    <Card className="mx-auto w-full max-w-3xl gap-4 p-4 sm:p-6">
+    <Card className="mx-auto w-full max-w-[90%] gap-4 p-4 sm:p-6">
       <CardHeader className="px-0">
         <CardTitle className="text-lg">
           {mode === "create" ? "Report a new bug" : `Edit report #${bug?.id}`}

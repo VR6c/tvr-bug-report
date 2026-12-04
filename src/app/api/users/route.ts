@@ -9,6 +9,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { badRequest, requireRole, requireUser, serverError } from "@/lib/auth";
 import { hashPassword } from "@/lib/auth";
+import { passwordSchema } from "@/lib/password-policy";
 import { ROLES } from "@/lib/types";
 import { toUserDTO } from "@/lib/bug-serializer";
 
@@ -47,7 +48,7 @@ const createUserSchema = z.object({
     .min(2, "Full name must be at least 2 characters")
     .max(100, "Full name must be at most 100 characters"),
   email: z.email("A valid email is required").max(150, "Email must be at most 150 characters"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: passwordSchema,
   role: z.enum(ROLES),
 });
 

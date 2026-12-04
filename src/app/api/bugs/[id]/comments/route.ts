@@ -13,6 +13,7 @@ import { serializeComment } from "@/lib/bug-serializer";
 import { COMMENT_MAX_LENGTH } from "@/lib/types";
 import { commentAttachmentUrlsSchema, hasCommentContent } from "@/lib/attachments";
 import { parseId } from "@/lib/utils";
+import { limitUser } from "@/lib/rate-limit-db";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const ctx = await requireUser();
     if ("response" in ctx) return ctx.response;
+    const limited = await limitUser("comment", ctx.user.id, 30, 60_000);
+    if (limited) return limited;
     const user = ctx.user;
 
     const bugId = parseId((await params).id);

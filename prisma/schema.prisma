@@ -23,6 +23,8 @@ model User {
   role         String
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+  // Sessions issued before this moment are rejected (set on password change).
+  passwordChangedAt DateTime?
 
   reportedBugs  BugReport[]     @relation("Reporter")
   assignedBugs  BugReport[]     @relation("Assignee")
@@ -122,4 +124,14 @@ model Notification {
   createdAt   DateTime @default(now())
 
   @@index([userId, isRead])
+}
+
+// Shared fixed-window rate-limit counters (see src/lib/rate-limit-db.ts).
+// Rows are tiny and expire on their own; expired rows are pruned opportunistically.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

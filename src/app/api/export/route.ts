@@ -28,6 +28,7 @@ import {
   styleDataRow,
   styleHeaderRow,
 } from "@/lib/xlsx";
+import { limitUser } from "@/lib/rate-limit-db";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,8 @@ function parseId(raw: string | null): number | null {
 export async function GET(request: Request) {
   const ctx = await requireRole(["ADMIN", "PRODUCT_QA"]);
   if ("response" in ctx) return ctx.response;
+  const limited = await limitUser("export", ctx.user.id, 10, 10 * 60_000);
+  if (limited) return limited;
 
   try {
     const { searchParams } = new URL(request.url);

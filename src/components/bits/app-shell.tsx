@@ -150,7 +150,7 @@ export function AppShell({ user }: { user: SessionUser }) {
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-        <div className="mx-auto flex h-14 w-full max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-6">
+        <div className="mx-auto flex h-14 w-full max-w-[90%] items-center gap-3 px-3 sm:px-4 lg:gap-6">
           {/* Brand */}
           <div className="flex shrink-0 items-center gap-2.5">
             <img src="/bug.png" alt="" className="size-8 rounded-md" />
@@ -243,7 +243,7 @@ export function AppShell({ user }: { user: SessionUser }) {
 
       <main
         id="main"
-        className="mx-auto w-full max-w-[1400px] flex-1 px-3 py-4 pb-24 sm:px-4 sm:py-6 md:pb-6"
+        className="mx-auto w-full max-w-[90%] flex-1 px-3 py-4 pb-24 sm:px-4 sm:py-6 md:pb-6"
       >
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -259,7 +259,7 @@ export function AppShell({ user }: { user: SessionUser }) {
       </main>
 
       <footer className="hidden border-t bg-background px-4 py-3 text-xs text-muted-foreground md:block">
-        <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4">
+        <div className="mx-auto flex w-full max-w-[90%] items-center justify-between gap-4">
           <span>tvr-bug-report v1.2 — Bug &amp; Issue Tracking System</span>
           <span>Made By TVR Agent</span>
         </div>

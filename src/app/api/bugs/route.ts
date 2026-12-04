@@ -12,6 +12,7 @@ import { serializeBug } from "@/lib/bug-serializer";
 import { normalizeNullableText } from "@/lib/utils";
 import { ictDayEndUtc, ictDayStartUtc } from "@/lib/ict";
 import { INITIAL_WORKFLOW_STATUS, TRIAGE_CLASSIFICATIONS, WORKFLOW_STATUSES } from "@/lib/types";
+import { limitUser } from "@/lib/rate-limit-db";
 
 export const dynamic = "force-dynamic";
 
@@ -172,6 +173,8 @@ export async function POST(request: Request) {
   try {
     const ctx = await requireRole(["REPORTER", "PRODUCT_QA", "ADMIN"]);
     if ("response" in ctx) return ctx.response;
+    const limited = await limitUser("bug-create", ctx.user.id, 30, 60_000);
+    if (limited) return limited;
 
     let raw: unknown;
     try {

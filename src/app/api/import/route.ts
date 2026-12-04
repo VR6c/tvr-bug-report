@@ -30,6 +30,7 @@ import {
   extractCellText,
   normalizeHeaderText,
 } from "@/lib/xlsx";
+import { limitUser } from "@/lib/rate-limit-db";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,8 @@ function parseOccurredAt(
 export async function POST(request: Request) {
   const ctx = await requireRole(["ADMIN"]);
   if ("response" in ctx) return ctx.response;
+  const limited = await limitUser("import", ctx.user.id, 5, 10 * 60_000);
+  if (limited) return limited;
   const user = ctx.user;
 
   try {

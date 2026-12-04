@@ -31,8 +31,21 @@ function getSecret(): Uint8Array {
   return cachedSecret;
 }
 
+const BCRYPT_COST = 12;
+
 export async function hashPassword(plain: string): Promise<string> {
-  return bcrypt.hash(plain, 10);
+  return bcrypt.hash(plain, BCRYPT_COST);
+}
+
+/**
+ * Hash compared against when the account doesn't exist, so "unknown email"
+ * costs the same as "wrong password" and response time doesn't leak which
+ * emails are registered.
+ */
+let dummyHash: Promise<string> | undefined;
+export async function burnPasswordCheck(plain: string): Promise<void> {
+  dummyHash ??= bcrypt.hash("bits-timing-equalizer", BCRYPT_COST);
+  await bcrypt.compare(plain, await dummyHash);
 }
 
 export async function verifyPassword(plain: string, hash: string): Promise<boolean> {
@@ -62,21 +75,31 @@ export function sessionCookieOptions() {
   };
 }
 
-/** Decode + verify a JWT into a SessionUser, or null when invalid/expired. */
-export async function verifySessionToken(token: string): Promise<SessionUser | null> {
+/** Decode + verify a JWT into its claims, or null when invalid/expired. */
+async function decodeSessionToken(
+  token: string,
+): Promise<{ user: SessionUser; issuedAt: number } | null> {
   try {
     const { payload } = await jwtVerify(token, getSecret(), { algorithms: ["HS256"] });
     const id = Number(payload.sub);
     if (!id || !payload.role) return null;
     return {
-      id,
-      email: String(payload.email ?? ""),
-      fullName: String(payload.fullName ?? ""),
-      role: payload.role as Role,
+      user: {
+        id,
+        email: String(payload.email ?? ""),
+        fullName: String(payload.fullName ?? ""),
+        role: payload.role as Role,
+      },
+      issuedAt: Number(payload.iat ?? 0),
     };
   } catch {
     return null;
   }
+}
+
+/** Decode + verify a JWT into a SessionUser, or null when invalid/expired. */
+export async function verifySessionToken(token: string): Promise<SessionUser | null> {
+  return (await decodeSessionToken(token))?.user ?? null;
 }
 
 /**
@@ -85,20 +108,33 @@ export async function verifySessionToken(token: string): Promise<SessionUser | n
  * Without it every API call paid one extra database round trip (~260ms here).
  */
 const USER_CACHE_TTL_MS = 10_000;
-const userCache = new Map<number, { user: SessionUser | null; expiresAt: number }>();
+interface LiveUser {
+  user: SessionUser | null;
+  /** Unix seconds of the last password change, 0 when never changed. */
+  passwordChangedAt: number;
+  expiresAt: number;
+}
+const userCache = new Map<number, LiveUser>();
 
 export function invalidateUserCache(id: number): void {
   userCache.delete(id);
 }
 
-async function loadLiveUser(id: number): Promise<SessionUser | null> {
+async function loadLiveUser(id: number): Promise<LiveUser> {
   const now = Date.now();
   const hit = userCache.get(id);
-  if (hit && hit.expiresAt > now) return hit.user;
+  if (hit && hit.expiresAt > now) return hit;
 
   const record = await db.user.findUnique({
     where: { id },
-    select: { id: true, email: true, fullName: true, role: true, isActive: true },
+    select: {
+      id: true,
+      email: true,
+      fullName: true,
+      role: true,
+      isActive: true,
+      passwordChangedAt: true,
+    },
   });
   const user =
     record && record.isActive
@@ -109,24 +145,35 @@ async function loadLiveUser(id: number): Promise<SessionUser | null> {
           role: record.role as Role,
         }
       : null;
+  const entry: LiveUser = {
+    user,
+    passwordChangedAt: record?.passwordChangedAt
+      ? Math.floor(record.passwordChangedAt.getTime() / 1000)
+      : 0,
+    expiresAt: now + USER_CACHE_TTL_MS,
+  };
   if (userCache.size > 5_000) userCache.clear();
-  userCache.set(id, { user, expiresAt: now + USER_CACHE_TTL_MS });
-  return user;
+  userCache.set(id, entry);
+  return entry;
 }
 
 /**
  * Read the session from the request cookie store.
  * The token only proves identity: role and active state come from the live
  * user record (cached briefly), so deactivations and role changes apply within
- * seconds, not at token expiry.
+ * seconds, not at token expiry. Tokens issued before the user's last password
+ * change are rejected.
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const claims = await verifySessionToken(token);
+  const claims = await decodeSessionToken(token);
   if (!claims) return null;
-  return loadLiveUser(claims.id);
+  const live = await loadLiveUser(claims.user.id);
+  // A password change revokes every session issued before it.
+  if (claims.issuedAt < live.passwordChangedAt) return null;
+  return live.user;
 }
 
 export type AuthContext =

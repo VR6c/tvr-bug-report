@@ -74,6 +74,7 @@ import { useUiStore } from "@/store/ui";
 import {
   CheckCircle2,
   Download,
+  Pencil,
   Plus,
   Trash2,
   Upload,
@@ -118,6 +119,92 @@ function DeleteButton({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function EditNameButton({
+  label,
+  title,
+  description,
+  initialValue,
+  maxLength,
+  disabled,
+  onSave,
+}: {
+  label: string;
+  title: string;
+  description: string;
+  initialValue: string;
+  maxLength: number;
+  disabled?: boolean;
+  onSave: (value: string, close: () => void) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(initialValue);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+      setError("Name must be at least 2 characters.");
+      return;
+    }
+    if (trimmed === initialValue) {
+      setOpen(false);
+      return;
+    }
+    onSave(trimmed, () => setOpen(false));
+  };
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        disabled={disabled}
+        aria-label={label}
+        onClick={() => {
+          setValue(initialValue);
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        <Pencil className="size-4" aria-hidden />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            <Input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              maxLength={maxLength}
+              aria-label={title}
+              autoComplete="off"
+              autoFocus
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={disabled}>
+                Save
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -204,7 +291,7 @@ function FeaturesTab() {
                 <TableHead>Feature</TableHead>
                 <TableHead>State</TableHead>
                 <TableHead className="text-right">Active</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="w-24" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -245,7 +332,26 @@ function FeaturesTab() {
                       }
                     />
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="whitespace-nowrap text-right">
+                    <EditNameButton
+                      label={`Rename feature ${feature.name}`}
+                      title="Rename feature"
+                      description="Existing bug reports keep this feature and show the new name."
+                      initialValue={feature.name}
+                      maxLength={100}
+                      disabled={updateFeature.isPending}
+                      onSave={(value, close) =>
+                        updateFeature.mutate(
+                          { id: feature.id, patch: { name: value } },
+                          {
+                            onSuccess: () => {
+                              toast.success(`Feature renamed to "${value}"`);
+                              close();
+                            },
+                          },
+                        )
+                      }
+                    />
                     <DeleteButton
                       label={`Delete feature ${feature.name}`}
                       description="This permanently removes the feature. Features used by bug reports cannot be deleted; deactivate them instead."
@@ -292,8 +398,8 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
 
   const submitUser = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !email.trim() || password.length < 6) {
-      setFormError("Name and email are required; password needs at least 6 characters.");
+    if (!fullName.trim() || !email.trim() || password.length < 10) {
+      setFormError("Name and email are required; password needs at least 10 characters.");
       return;
     }
     createUser.mutate(
@@ -335,7 +441,7 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
                 <TableHead>Role</TableHead>
                 <TableHead className="text-right">Active</TableHead>
                 <TableHead>Created</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="w-24" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -406,7 +512,26 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
                     <TableCell className="text-xs text-muted-foreground">
                       {formatICTDate(u.createdAt)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="whitespace-nowrap text-right">
+                      <EditNameButton
+                        label={`Edit name of ${u.fullName}`}
+                        title="Edit user name"
+                        description={`Changes the display name for ${u.email}.`}
+                        initialValue={u.fullName}
+                        maxLength={100}
+                        disabled={updateUser.isPending}
+                        onSave={(value, close) =>
+                          updateUser.mutate(
+                            { id: u.id, patch: { fullName: value } },
+                            {
+                              onSuccess: () => {
+                                toast.success(`User renamed to ${value}`);
+                                close();
+                              },
+                            },
+                          )
+                        }
+                      />
                       <DeleteButton
                         label={`Delete user ${u.fullName}`}
                         description="This permanently removes the account. Users with bug history cannot be deleted; deactivate them instead."
@@ -469,7 +594,7 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder="At least 10 characters"
                 autoComplete="new-password"
               />
             </div>
