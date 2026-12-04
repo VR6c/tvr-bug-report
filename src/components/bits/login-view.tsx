@@ -59,7 +59,7 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
       <aside className="hidden flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3">
           <img src="/bug.png" alt="" className="size-10 rounded-md" />
-          <span className="text-lg font-semibold tracking-tight">tvr-bug-report</span>
+          <span className="text-lg font-semibold tracking-tight">TVR - Bug Report</span>
         </div>
         <div className="max-w-md space-y-4">
           <h2 className="text-3xl font-semibold leading-tight tracking-tight text-balance">
@@ -80,7 +80,7 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
           <div className="flex items-center gap-3 lg:hidden">
             <img src="/bug.png" alt="" className="size-10 rounded-md" />
             <div className="leading-tight">
-              <p className="text-lg font-semibold tracking-tight">tvr-bug-report</p>
+              <p className="text-lg font-semibold tracking-tight">TVR - Bug Report</p>
               <p className="text-xs text-muted-foreground">Bug &amp; Issue Tracking System</p>
             </div>
           </div>
@@ -88,7 +88,7 @@ export function LoginView({ onLoggedIn }: { onLoggedIn?: () => void }) {
           <div className="space-y-1">
             <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
             <p className="text-sm text-muted-foreground">
-              Use your tvr-bug-report account to continue.
+              Use your TVR - Bug Report account to continue.
             </p>
           </div>
 

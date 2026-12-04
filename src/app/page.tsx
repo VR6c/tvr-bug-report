@@ -16,7 +16,7 @@ export default function Home() {
         aria-live="polite"
       >
         <Loader2 className="size-8 animate-spin text-muted-foreground" aria-hidden />
-        <p className="text-sm text-muted-foreground">Loading tvr-bug-report...</p>
+        <p className="text-sm text-muted-foreground">Loading TVR - Bug Report...</p>
       </div>
     );
   }

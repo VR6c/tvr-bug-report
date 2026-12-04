@@ -155,7 +155,7 @@ export function AppShell({ user }: { user: SessionUser }) {
           <div className="flex shrink-0 items-center gap-2.5">
             <img src="/bug.png" alt="" className="size-8 rounded-md" />
             <div className="leading-tight">
-              <p className="text-sm font-semibold tracking-tight">tvr-bug-report</p>
+              <p className="text-sm font-semibold tracking-tight">TVR - Bug Report</p>
               <p className="hidden text-[11px] text-muted-foreground xl:block">
                 Bug &amp; Issue Tracking
               </p>
@@ -260,7 +260,7 @@ export function AppShell({ user }: { user: SessionUser }) {
 
       <footer className="hidden border-t bg-background px-4 py-3 text-xs text-muted-foreground md:block">
         <div className="mx-auto flex w-full max-w-[90%] items-center justify-between gap-4">
-          <span>tvr-bug-report v1.2 — Bug &amp; Issue Tracking System</span>
+          <span>TVR - Bug Report v1.2 — Bug &amp; Issue Tracking System</span>
           <span>Made By TVR Agent</span>
         </div>
       </footer>

@@ -91,7 +91,7 @@ function Section({
           {emptyText ?? "Nothing waiting for you"}
         </p>
       ) : (
-        <div className="scrollbar-thin max-h-[90dvh] space-y-2 overflow-y-auto pr-1">
+        <div className="stagger-children scrollbar-thin max-h-[90dvh] space-y-2 overflow-y-auto pr-1">
           {children}
         </div>
       )}

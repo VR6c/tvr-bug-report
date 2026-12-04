@@ -69,6 +69,7 @@ import {
 } from "@/lib/queries";
 import { api } from "@/lib/api-client";
 import { formatICTDate, formatICTSeconds } from "@/lib/ict";
+import { cn } from "@/lib/utils";
 import { ROLES, ROLE_LABELS, type ImportResultDTO, type Role, type SessionUser } from "@/lib/types";
 import { useUiStore } from "@/store/ui";
 import {
@@ -309,8 +310,12 @@ function FeaturesTab() {
                   </TableCell>
                 </TableRow>
               )}
-              {data.map((feature) => (
-                <TableRow key={feature.id} className={feature.isActive ? "" : "text-muted-foreground"}>
+              {data.map((feature, i) => (
+                <TableRow
+                  key={feature.id}
+                  style={{ "--i": i } as React.CSSProperties}
+                  className={cn("animate-row-in", !feature.isActive && "text-muted-foreground")}
+                >
                   <TableCell className={feature.isActive ? "font-medium" : ""}>
                     {feature.name}
                   </TableCell>
@@ -452,10 +457,14 @@ function UsersTab({ currentUser }: { currentUser: SessionUser }) {
                   </TableCell>
                 </TableRow>
               )}
-              {data.map((u) => {
+              {data.map((u, idx) => {
                 const isSelf = u.id === currentUser.id;
                 return (
-                  <TableRow key={u.id} className={u.isActive ? "" : "text-muted-foreground"}>
+                  <TableRow
+                    key={u.id}
+                    style={{ "--i": idx } as React.CSSProperties}
+                    className={cn("animate-row-in", !u.isActive && "text-muted-foreground")}
+                  >
                     <TableCell>
                       <span className="flex items-center gap-2">
                         <Avatar className="size-7">
@@ -850,8 +859,12 @@ function AuditLogTab() {
                   </TableCell>
                 </TableRow>
               )}
-              {data?.data.map((log) => (
-                <TableRow key={log.id}>
+              {data?.data.map((log, i) => (
+                <TableRow
+                  key={log.id}
+                  style={{ "--i": i } as React.CSSProperties}
+                  className="animate-row-in"
+                >
                   <TableCell className="w-44 font-mono text-xs whitespace-nowrap">
                     {formatICTSeconds(log.changedAt)}
                   </TableCell>

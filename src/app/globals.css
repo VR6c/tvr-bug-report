@@ -206,8 +206,22 @@
   animation-delay: calc(min(var(--i, 0), 12) * 40ms);
 }
 
+/* Staggers direct children (e.g. form fields) without per-item indices */
+.stagger-children > * {
+  animation: row-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.stagger-children > :nth-child(2) { animation-delay: 40ms; }
+.stagger-children > :nth-child(3) { animation-delay: 80ms; }
+.stagger-children > :nth-child(4) { animation-delay: 120ms; }
+.stagger-children > :nth-child(5) { animation-delay: 160ms; }
+.stagger-children > :nth-child(6) { animation-delay: 200ms; }
+.stagger-children > :nth-child(7) { animation-delay: 240ms; }
+.stagger-children > :nth-child(8) { animation-delay: 280ms; }
+.stagger-children > :nth-child(n + 9) { animation-delay: 320ms; }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-row-in {
+  .animate-row-in,
+  .stagger-children > * {
     animation: none;
   }
   *,

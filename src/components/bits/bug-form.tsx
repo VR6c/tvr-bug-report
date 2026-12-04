@@ -318,7 +318,7 @@ export function BugForm({ mode, bug, onSaved, onCancel }: BugFormProps) {
       </CardHeader>
       <CardContent className="px-0">
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="stagger-children grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <FieldLabel
                 htmlFor="bug-feature"
