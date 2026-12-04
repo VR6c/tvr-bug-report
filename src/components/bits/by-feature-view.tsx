@@ -101,16 +101,19 @@ function DotStat({
 function FeatureCard({
   stats,
   onOpen,
+  index = 0,
 }: {
   stats: FeatureStatsDTO;
   onOpen: (id: number) => void;
+  index?: number;
 }) {
   return (
     <button
       type="button"
+      style={{ "--i": index } as React.CSSProperties}
       onClick={() => onOpen(stats.id)}
       aria-label={`View bug reports for feature ${stats.name} (${stats.total} reports)`}
-      className="group cursor-pointer rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group animate-row-in cursor-pointer rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="truncate font-semibold">{stats.name}</p>
@@ -474,8 +477,12 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
             )}
           </li>
         ) : (
-          bugs.data?.data.map((bug) => (
-            <li key={bug.id}>
+          bugs.data?.data.map((bug, i) => (
+            <li
+              key={bug.id}
+              style={{ "--i": i } as React.CSSProperties}
+              className="animate-row-in"
+            >
               <button
                 type="button"
                 onClick={() => setSelectedBugId(bug.id)}
@@ -591,10 +598,11 @@ function FeatureDrillDown({ stats }: { stats: FeatureStatsDTO }) {
                 </TableCell>
               </TableRow>
             ) : (
-              bugs.data?.data.map((bug) => (
+              bugs.data?.data.map((bug, i) => (
                 <TableRow
                   key={bug.id}
-                  className="cursor-pointer"
+                  style={{ "--i": i } as React.CSSProperties}
+                  className="animate-row-in cursor-pointer"
                   onClick={() => setSelectedBugId(bug.id)}
                 >
                   <TableCell className="font-medium tabular-nums">{bug.id}</TableCell>
@@ -779,8 +787,8 @@ export function ByFeatureView() {
                 {grandOpen} open
               </p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {statsList.map((s) => (
-                  <FeatureCard key={s.id} stats={s} onOpen={setSelectedFeatureId} />
+                {statsList.map((s, i) => (
+                  <FeatureCard key={s.id} stats={s} index={i} onOpen={setSelectedFeatureId} />
                 ))}
               </div>
             </section>

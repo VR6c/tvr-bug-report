@@ -639,9 +639,10 @@ export function BugGrid({ user }: { user: SessionUser }) {
               </li>
             )}
             {!bugs.isLoading &&
-              data?.data.map((bug) => (
+              data?.data.map((bug, i) => (
                 <BugCard
                   key={bug.id}
+                  index={i}
                   bug={bug}
                   user={user}
                   selected={selected.has(bug.id)}
@@ -732,10 +733,11 @@ export function BugGrid({ user }: { user: SessionUser }) {
                 )}
 
                 {!bugs.isLoading &&
-                  data?.data.map((bug) => {
+                  data?.data.map((bug, i) => {
                     return (
                       <TableRow
                         key={bug.id}
+                        style={{ "--i": i } as React.CSSProperties}
                         tabIndex={0}
                         aria-label={`Open ticket #${bug.id}: ${bug.issueSummary}`}
                         onClick={() => setSelectedBugId(bug.id)}
@@ -745,7 +747,7 @@ export function BugGrid({ user }: { user: SessionUser }) {
                             setSelectedBugId(bug.id);
                           }
                         }}
-                        className="group/row cursor-pointer"
+                        className="group/row animate-row-in cursor-pointer"
                       >
                         <TableCell className="sticky left-0 z-[1] w-16 bg-card px-3 py-2 font-mono font-semibold group-hover/row:bg-muted">
                           <span className="inline-flex items-center gap-2">

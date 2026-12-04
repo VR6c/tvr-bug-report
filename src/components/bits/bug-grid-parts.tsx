@@ -139,9 +139,11 @@ export function BugCard({
   onStatus,
   selected,
   onSelectedChange,
+  index = 0,
 }: {
   bug: BugReportDTO;
   user: SessionUser;
+  index?: number;
   selected: boolean;
   onSelectedChange: (selected: boolean) => void;
   onOpen: () => void;
@@ -149,7 +151,10 @@ export function BugCard({
 }) {
   const statusEditable = canManageStatus(user);
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-sm">
+    <li
+      style={{ "--i": index } as React.CSSProperties}
+      className="animate-row-in relative flex flex-col overflow-hidden rounded-lg border bg-card transition-shadow hover:shadow-sm"
+    >
       <input
         type="checkbox"
         checked={selected}
