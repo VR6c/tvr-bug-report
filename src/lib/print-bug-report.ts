@@ -9,7 +9,6 @@ import { attachmentName, extensionOf, isImageExtension } from "@/lib/attachments
 import { formatICTSeconds } from "@/lib/ict";
 import {
   ROLE_LABELS,
-  TRIAGE_LABELS,
   WORKFLOW_LABELS,
   type BugReportDTO,
   type CommentDTO,
@@ -85,7 +84,7 @@ function reportBodyHtml({ bug, comments }: BugReportItem, origin: string): strin
 
   return `<article>
   <h1>Ticket #${bug.id}</h1>
-  <div class="sub">${esc(bug.feature.name)} · ${esc(bug.screenName)} · ${esc(WORKFLOW_LABELS[bug.workflowStatus])} · ${esc(TRIAGE_LABELS[bug.triageClassification])}</div>
+  <div class="sub">${esc(bug.feature.name)} · ${esc(bug.screenName)} · ${esc(WORKFLOW_LABELS[bug.workflowStatus])}</div>
   ${section("Description", bug.issueSummary)}
   ${section("Expected", bug.expectedBehavior)}
   ${section("Actual result", bug.actualResult)}
